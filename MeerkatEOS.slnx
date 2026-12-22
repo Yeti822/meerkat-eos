@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Canon70DWebcam.App/Canon70DWebcam.App.csproj" />
+    <Project Path="src/Canon70DWebcam.Core/Canon70DWebcam.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Canon70DWebcam.Tests/Canon70DWebcam.Tests.csproj" />
+  </Folder>
+</Solution>

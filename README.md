@@ -1,0 +1,360 @@
+# Meerkat EOS
+
+A Windows desktop app that replaces Canon EOS Utility for **Canon EOS 70D USB live-view streaming**. It talks to the camera through Canon's EDSDK, exposes the camera controls the SDK provides, and registers a real DirectShow virtual webcam that OBS can select like any other capture device.
+
+No kernel-mode driver, no Canon subscription, no EOS Webcam Utility.
+
+![Meerkat EOS running the simulated 70D feed](docs/screenshot.png)
+
+---
+
+## Read this first: resolution and frame-rate limits
+
+The free EOS Webcam Utility outputs 720p; Canon's paid Pro version unlocks higher output. This app does not use either program: it talks directly to the camera with Canon's EDSDK and can output **1280×720, 1920×1080, 2560×1440 (QHD / 2K) and 3840×2160 (4K UHD)** to OBS.
+
+The EOS 70D's USB live view is limited to **about 30 fps**. The camera's 720p60 mode is a movie-recording mode, not a 60 fps EDSDK live-view feed. This app does not fake 60 fps by repeating frames. A 60 fps OBS canvas can be configured, but the camera motion would still be 30 fps.
+
+That does **not** mean the camera's USB live view is native 1080p. The 70D's EDSDK live-view feed may be lower resolution than 1080p. On the EOS 70D used to validate this build, the USB feed was **960×640** and was upscaled to 1920×1080. The app reads the actual JPEG dimensions and shows them in the preview overlay:
+
+- `USB 1024×680` (for example) is the feed coming from the camera.
+- `OUT 1920×1080 · upscaled` means the app is filling a 1080p frame with that feed.
+
+Upscaling removes the software output cap, but it cannot create detail the camera did not send. If you need true native 1080p from a 70D, the reliable route is the camera's HDMI output into an HDMI capture device.
+
+This app reports the truth for your camera: look at the `USB …` chip in the preview.
+
+Audio is not carried by this USB live-view path. Continue using an HDMI capture, USB interface, or another OBS audio source.
+
+---
+
+## Features
+
+- Connects to one Canon EOS 70D over USB through Canon's EDSDK.
+- Live view preview inside the app, plus a DirectShow virtual camera for OBS.
+- 60 Hz live-view polling on a high-resolution timer, so the app keeps up with the 70D's real 30 fps feed instead of being limited by its own 30 Hz pacing.
+- Camera controls exposed in the app:
+  - Aperture, shutter speed, ISO.
+  - Exposure compensation and metering mode.
+  - White balance presets and color temperature.
+  - Picture Style.
+  - Current AF operation (read-only) and live-view AF area mode.
+  - AF On pulse (autofocus start and release).
+  - Manual focus drive (Near 1/2/3 and Far 1/2/3).
+- Shows the camera's current shooting mode and which settings the current mode allows.
+- Output choices: 1280×720, 1920×1080, 2560×1440 (QHD / 2K) and 3840×2160 (4K UHD), at the camera's frame rate (up to 30 fps).
+- Fit (letterbox) or Fill (crop) output scaling. 4K uses a faster scaler and may run below 30 fps while the virtual-camera stream itself remains 30 fps.
+- Built-in test pattern so you can verify the virtual camera and OBS without the camera.
+- Per-user virtual-camera registration; **no administrator prompt** is needed.
+- In-app removal of the virtual-camera registration.
+- Logs and settings under `%LOCALAPPDATA%\MeerkatEOS`.
+
+---
+
+## Requirements
+
+- Windows 11 (64-bit).
+- OBS Studio (64-bit). Validated with OBS Studio 33.0.3. The virtual camera is a 64-bit DirectShow filter.
+- Canon EOS 70D, powered on, with a data-capable USB cable.
+- Canon's EDSDK, downloaded separately from Canon (free; sign-up may be required).
+- The app package is self-contained; it does not require a separate .NET installation.
+
+### Canon EDSDK
+
+Canon's EDSDK license does not allow this app to redistribute the SDK, so the EDSDK files are **not** included.
+
+1. Download the EDSDK from Canon's developer/SDK portal:
+   - EMEA: <https://developers.canon-europe.com/developers>
+   - Americas: <https://www.usa.canon.com/support/sdk>
+2. Extract it and find the **Windows 64-bit DLL folder**.
+3. Copy every DLL from that folder into the `EDSDK` folder next to `MeerkatEOS.exe`.
+4. Start the app. If the EDSDK notice is still shown, click **Locate folder…** and choose the folder that contains `EDSDK.dll`.
+
+Use the full folder of DLLs, not just `EDSDK.dll`. Do not copy Canon's files into `C:\Windows`. If you change SDK files while the app is open, restart the app.
+
+---
+
+## Quick start
+
+### 1. Extract and launch
+
+Extract the whole app folder (do not run from inside the ZIP). Launch:
+
+```text
+MeerkatEOS.exe
+```
+
+### 2. Install the virtual camera
+
+Click **Install virtual camera** in the app. This registers a user-mode DirectShow filter for your Windows user only and does not need administrator rights.
+
+The device is named **Meerkat EOS Virtual Camera**.
+
+If OBS was already running, restart OBS after this step.
+
+### 3. Verify without the camera (recommended)
+
+1. Set **Source** to **Test pattern (demo)**.
+2. Click **Start test pattern**.
+3. In OBS, add **Video Capture Device** and select **Meerkat EOS Virtual Camera**.
+4. Set the source resolution to match the app's **Output** setting (default **1920×1080**) and FPS to **30**.
+
+You should see the simulated test card at 1080p in OBS. The on-screen test card is clearly labelled `SIMULATED 70D FEED`.
+
+### 4. Connect the 70D
+
+1. Close **EOS Utility**, **EOS Webcam Utility**, and any other tethering software. Only one application can own the camera's USB connection.
+2. Set the 70D's mode dial to **Movie** for the normal 16:9 streaming live view. (For manual movie exposure, set the camera's movie exposure option to Manual too.)
+3. Connect the 70D with USB and turn it on.
+4. In the app, set **Source** to **Canon EOS 70D (USB)** and click **Connect camera**.
+5. Check the preview. The overlay will show the real native USB feed size and the output size.
+
+If the app says the camera is busy, close EOS Utility / EOS Webcam Utility and try again.
+
+### 5. OBS
+
+1. In OBS, add a **Video Capture Device** source.
+2. Choose **Meerkat EOS Virtual Camera**.
+3. Set resolution to match the app's output (default `1920×1080`) and FPS to `30`.
+4. If you changed the app's output size later, change OBS to match it too.
+
+The virtual-camera protocol is fixed-resolution: the app composes to the selected output and OBS must request the same resolution. A mismatch shows the filter's coloured "resolution mismatch" card.
+
+---
+
+## Camera controls
+
+The app reads the camera's current values and the list of values the camera says it accepts. Unavailable controls are disabled. Some values (such as shooting mode and AF operation) are shown for information but are read-only in Canon's EDSDK on the 70D.
+
+The app cannot turn the 70D's physical mode dial. Set it on the camera. Aperture, shutter and ISO are accepted only when the current camera mode and lens allow them. Exposure compensation is typically unavailable in full Manual.
+
+The 70D has a physical mode dial and Canon's EDSDK does not let a computer change it. **Manual** is the mode for full manual exposure; **Movie** is the normal mode for 16:9 movie live view.
+
+### AF / MF
+
+- **AF On** starts the camera's live-view autofocus, holds it briefly, then sends the AF-OFF release. The release matters: leaving AF-ON active can make later camera changes fail as “camera busy”.
+- **AF operation** is displayed for information only. Canon's EDSDK reference marks `kEdsPropID_AFMode` as read-only; set One-Shot AF, AI Servo AF, AI Focus AF or Manual Focus on the 70D itself.
+- **Live-view AF area** is settable where the camera reports options.
+- **Manual focus drive** sends the six EDSDK near/far focus commands.
+- Some lenses require their physical **AF/MF** switch to be moved. AF On needs the lens in AF; manual focus drive needs MF. The app cannot change that switch.
+- **Click-to-focus is not available** in Canon's public EDSDK for the 70D. Use AF On or the near/far focus buttons. (The focus point can still be selected on the camera.)
+
+### Other limitations
+
+- The app is a live-view/webcam tool, not a replacement for every EOS Utility feature. Still capture, movie recording to the card, card downloads and every camera menu setting are not implemented.
+- The SDK does not expose literally every setting. Controls are limited to what EDSDK makes available for the 70D. In particular, AF operation is read-only through the SDK.
+- Audio is not included.
+- The app is designed for the EOS 70D. If another EOS model is connected it warns that behaviour may differ, but may still connect.
+
+---
+
+## Virtual camera details
+
+The virtual camera is the 64-bit DirectShow source filter from **UnityCapture** (MIT licensed), bundled with the app and registered per Windows user under `HKCU\Software\Classes\CLSID`. It is user-mode COM; it is not a kernel driver or service.
+
+- Registered name: **Meerkat EOS Virtual Camera**.
+- It exposes the supported capture modes, including 1280×720, 1920×1080, 2560×1440 and 3840×2160, up to 30 fps in this app.
+- Because it is registered in `HKCU`, it is visible to applications running as the same Windows user. Use a 64-bit capture application such as 64-bit OBS.
+- The app holds the camera directly, not EOS Utility or EOS Webcam Utility.
+- To remove the registration: open the **Output** tab and click **Remove user registration**.
+
+If the capture app does not show the device after installation, restart the capture app. If it still does not appear, check that the app reports it as installed in the Virtual Camera status row. If an older UnityCapture installation already exists as “Unity Video Capture”, use **Reinstall virtual camera** on the Output tab to register it under this app's name.
+
+---
+
+## Troubleshooting
+
+### EDSDK not found / could not load
+
+- The notice at the top of the app appears until it finds `EDSDK.dll`.
+- Download the **Windows 64-bit** SDK and copy **all** DLL files from Canon's 64-bit DLL folder into the `EDSDK` folder.
+- Do not mix 32-bit and 64-bit files.
+- If you put the SDK elsewhere, use **Locate folder…** and select the folder containing `EDSDK.dll`.
+- Some EDSDK packages have a nested `Dll` / `x64` folder. Select the one containing the 64-bit `EDSDK.dll`.
+- If Windows SmartScreen/antivirus blocks the app or its DLLs, allow them for your own app folder.
+
+### No camera found or camera busy
+
+- Close EOS Utility, EOS Webcam Utility and any other camera app.
+- Turn the 70D off and on again, and try a different USB port/cable.
+- Use a data-capable USB cable (not a charge-only cable).
+- Other tethering apps can hold the camera. Close them.
+- Reconnect the USB cable, then click **Connect camera** again.
+
+### Live view does not start
+
+The app tries for about five seconds, then reports the problem and closes the connection.
+
+- Set the camera's mode dial to Movie.
+- Enable live view on the camera if its current mode requires it.
+- Make sure EOS Utility is fully closed.
+- Check that the lens is attached and the camera is not in sleep mode.
+- Reconnect and try again.
+
+### OBS shows a coloured card instead of the camera
+
+1. Make sure the app says **Connected** and you can see live view or the test pattern.
+2. Select **Meerkat EOS Virtual Camera** again in OBS.
+3. Match OBS's resolution to the app's output size and set 30 FPS.
+4. Restart OBS if you installed the virtual camera while OBS was open.
+5. If the card says "Unity has not started sending image data", the app is not streaming yet or OBS was already open before the app connected. Wait a couple of seconds or reselect the device. (The UnityCapture filter supplies its own fallback card text.)
+
+### OBS shows the image stretched or with bars
+
+Use the app's **Fitting** control:
+
+- **Fit image (letterbox)** shows the whole frame and fills unused space with black.
+- **Fill frame (crop edges)** fills the 16:9 output and crops the sides/top as needed.
+
+This is a composition choice, not extra camera resolution.
+
+### The output says "upscaled"
+
+The native USB feed is smaller than the chosen output. Change the output Size to 1280×720 if you would rather have a 1:1-ish output. The native feed size is shown in the `USB …` chip. 2K and 4K are upscales too: the 70D's feed on this machine is 960×640.
+
+### Why is the output not 60 fps?
+
+The 70D's USB live view is a 30 fps feed. 60 fps and 4K are both upscaling/output options, not native camera capabilities. Increasing the OBS canvas or capture rate to 60 fps only repeats those 30 camera frames, so the app leaves the live-view pipeline at the camera's real rate.
+
+### A setting will not change
+
+- Check the camera's mode dial and its movie exposure setting.
+- Some settings (for example exposure compensation in Manual) are not available in the current mode.
+- **AF operation is read-only** in Canon's EDSDK; change it with the camera's controls. Live-view AF area is settable.
+- **AF On** needs the lens AF/MF switch in AF; **manual focus drive** needs it in MF.
+- If the app says the camera is busy, let any autofocus finish, check the lens AF/MF switch and mode dial, and close EOS Utility / EOS Webcam Utility if it is running.
+- The app refreshes from the camera every two seconds; the selected value may briefly return to the camera's current value while it confirms.
+- If the lens or camera rejects a value, the status bar and log show the EDSDK error.
+
+### App crashes or behaves unexpectedly
+
+Click **Open logs** in the bottom-right corner, or open:
+
+```text
+%LOCALAPPDATA%\MeerkatEOS\logs\app.log
+```
+
+The log records mode, errors, connection events and the native/output live-view sizes. Please include it if you need help.
+
+---
+
+## Uninstall
+
+1. Open the app's **Output** tab.
+2. Click **Remove user registration** and confirm, so OBS stops seeing the virtual camera.
+3. Close the app.
+4. Delete the extracted app folder.
+5. Optional: delete `%LOCALAPPDATA%\MeerkatEOS` to remove settings and logs.
+
+The EDSDK files you downloaded separately are in your app folder and go with it. No kernel driver, service or scheduled task is installed.
+
+---
+
+## Files and settings
+
+```text
+MeerkatEOS.exe              app
+EDSDK\                           your Canon EDSDK files (not included)
+VirtualCamera\UnityCaptureFilter64.dll   bundled DirectShow filter
+VirtualCamera\LICENSE-UnityCapture.txt   MIT licence and attribution
+docs\screenshot.png              this README's image
+README.md
+THIRD-PARTY-NOTICES.md
+```
+
+User data:
+
+```text
+%LOCALAPPDATA%\MeerkatEOS\settings.json
+%LOCALAPPDATA%\MeerkatEOS\logs\app.log
+```
+
+The app is a portable desktop app and is not code-signed. Windows SmartScreen may warn the first time; use "More info → Run anyway" if you trust the file.
+
+---
+
+## Build and test
+
+Requirements: Windows 11, .NET 11 SDK.
+
+```powershell
+# Build everything
+dotnet build MeerkatEOS.slnx
+
+# Hardware-free automated tests
+dotnet test tests\Canon70DWebcam.Tests\Canon70DWebcam.Tests.csproj
+
+# Self-contained publish
+dotnet publish src\Canon70DWebcam.App\Canon70DWebcam.App.csproj `
+  -c Release -r win-x64 --self-contained true -o dist\MeerkatEOS-win-x64
+```
+
+The EDSDK is not needed to build or to run the tests.
+
+### Developer diagnostics
+
+The app supports these hidden command-line switches (useful for UI checks):
+
+```text
+--demo              select the test pattern source
+--connect           connect the selected source at startup
+--snapshot <path>   after 2.5 seconds, render the app's UI to a PNG and exit
+--tab <0-3>         select the Exposure/Color/Focus/Output tab
+--stats             log input/output and virtual-camera send stats every 2 seconds
+```
+
+Example:
+
+```text
+MeerkatEOS.exe --demo --connect --snapshot C:\temp\ui.png --tab 3
+```
+
+### Source layout
+
+```text
+src\Canon70DWebcam.Core\    camera session, EDSDK interop, frame pipeline, virtual-camera sender
+src\Canon70DWebcam.App\     WPF UI, settings, logs
+tests\Canon70DWebcam.Tests\ hardware-free tests
+vendor\UnityCapture\        bundled filter binaries and licence
+EDSDK\                      placeholder for user-supplied Canon SDK files
+```
+
+---
+
+## Validation status
+
+Hardware validation was performed on a physical **Canon EOS 70D** (firmware 1.1.3, EF-S 18-135mm f/3.5-5.6 IS STM) over USB, using the Windows 64-bit EDSDK 13.11.0 API.
+
+- The 70D was detected, an EDSDK session opened, and live view started.
+- The tested 70D's native USB live-view frame was **960×640**. The app upscaled it to 1920×1080, and OBS recorded the virtual-camera output at 30 fps. With the camera in M mode, the 3:2 image was letterboxed in the 16:9 output.
+- 2560×1440 and 3840×2160 outputs were captured through the virtual camera at 30 fps streams (90 frames over 3 seconds each). The app's processed frame rate at 4K was about 25 fps in this test, and about 28 fps at 2K; the DirectShow stream stayed 30 fps.
+- Aperture, shutter speed, ISO, metering mode, white balance, color temperature and Picture Style values were changed and read back from the camera.
+- Manual focus drive Near/Far commands were accepted with the lens AF/MF switch in MF. With the switch in AF, AF On was triggered and released; the camera then accepted exposure changes, confirming it was no longer AF-busy.
+- AF operation values are read-only in EDSDK; live-view AF area changes were accepted.
+- The app's per-user virtual camera appeared to FFmpeg and to **OBS Studio 33.0.3** as **Meerkat EOS Virtual Camera**. A final OBS recording after the rename was 1920×1080 at 30 fps (H.264, 120 frames over 4 seconds). FFmpeg also captured the real camera through the virtual camera at 1920×1080/30.
+- 25 automated tests pass, covering value mapping, 1080p composition, UnityCapture's vertical-flip requirement, JPEG decoding, the test source and the virtual-camera shared-memory handshake.
+- The test-pattern virtual-camera path was also captured through FFmpeg, and the UI was checked with an off-screen WPF render.
+
+Things still caveated or untested:
+
+- **Movie mode** was not tested because the camera was left in M mode. In M the feed is 3:2; switch the mode dial to Movie for native 16:9 framing, or use the app's **Fill** mode to crop.
+- **60 fps** was not achievable: the 70D's USB EDSDK live view is 30 fps. Polling at 60 Hz confirmed the app can keep up with the camera's 30 fps frames; it does not make the camera produce 60. 60 fps output would only repeat frames.
+- **Exposure compensation** was disabled in M, as expected. It was not tested in a mode that allows it.
+- AF On was sent and released, but autofocus lock quality was not measured with a focus chart.
+- After retuning the capture loop from 30 Hz pacing to 60 Hz polling, the app sustained **29–31 fps** at 1080p with input and output matching. The OBS recording remained a steady 30 fps. At 4K the app's internal processing rate is lower (about 25 fps in testing), while the virtual-camera/OBS stream stays 30 fps.
+- Other capture applications besides FFmpeg and OBS were not tested.
+- The tested 70D's USB feed was 960×640, not native 1080p. True native 1080p from a 70D requires HDMI capture.
+
+The validation copy of the EDSDK 13.11.0 was not included in the distributed ZIP; Canon's licence requires each user to download the EDSDK from Canon. The test copy was used only for the hardware validation above.
+
+The EDSDK-facing code follows Canon's published EDSDK API and API reference. Other EOS 70D bodies, lenses and modes may still behave differently; use the logs and status messages if anything unexpected happens.
+
+---
+
+## Credits and licensing
+
+- **Canon EOS Digital SDK (EDSDK)** is required separately and remains under Canon's licence. It is not redistributed here. This project is not affiliated with or endorsed by Canon.
+- **UnityCapture** DirectShow filter, Copyright (c) 2018 Bernhard Schelling, based on UnityCam by MHD Yamen Saraiji, is included under the MIT licence. Its licence is in `VirtualCamera\LICENSE-UnityCapture.txt`.
+- .NET and WPF are Microsoft technologies.
+- The app icon and test-pattern artwork are part of this project.
+
+See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for details.

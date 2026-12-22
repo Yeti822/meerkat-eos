@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+dist/
+research/
+
+# User-supplied Canon EDSDK files (not redistributable)
+EDSDK/*.dll
+EDSDK/*.lib
+EDSDK/*.pdb
+
+# Debug symbols
+*.pdb
