@@ -38,7 +38,7 @@ SOFTWARE.
 
 ## Canon EOS Digital SDK (EDSDK)
 
-The app uses, but does **not** include or redistribute, Canon's EOS Digital SDK. The user downloads the EDSDK from Canon and installs its Windows 64-bit DLLs into the app's `EDSDK` folder. Use of the EDSDK is governed by Canon's own licence. This project is not affiliated with, sponsored by, or endorsed by Canon Inc.
+Meerkat EOS includes **Canon EOS Digital SDK (EDSDK) 13.11.0** runtime DLLs for Windows x64 (`EDSDK.dll` and `EdsImage.dll`) in its `EDSDK` folder. They are redistributed with the app under the project owner's Canon EOS Digital SDK developer agreement. Use of the EDSDK remains subject to Canon's terms. The redistribution notice is included as `EDSDK\EDSDK-NOTICE.txt`. This project is not affiliated with, sponsored by, or endorsed by Canon Inc.
 
 - Canon developer programme (EMEA): <https://developers.canon-europe.com/developers>
 - Canon support SDK page (Americas): <https://www.usa.canon.com/support/sdk>

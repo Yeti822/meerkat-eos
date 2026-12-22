@@ -94,7 +94,7 @@
                            VerticalAlignment="Top"
                            Margin="0,1,12,0" />
                 <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                    <TextBlock Text="Canon EDSDK isn't installed yet"
+                    <TextBlock Text="Canon EDSDK couldn't be loaded"
                                FontSize="13.5"
                                FontWeight="SemiBold" />
                     <TextBlock Text="{Binding SdkNoticeText}"

@@ -1,0 +1,13 @@
+Canon EOS Digital SDK (EDSDK) 13.11.0 - Windows x64
+
+EDSDK.dll and EdsImage.dll are bundled with Meerkat EOS and redistributed by the
+project owner under their Canon EOS Digital SDK developer agreement. Use remains
+subject to Canon's EDSDK terms.
+
+Canon SDK information: https://www.usa.canon.com/support/sdk
+This project is not affiliated with, sponsored by, or endorsed by Canon Inc.
+
+Meerkat EOS loads these DLLs automatically at startup. No manual file copy is
+needed. If the files are missing, reinstall Meerkat EOS or use the app's
+Locate folder option to select another folder containing the Windows 64-bit
+EDSDK DLLs.

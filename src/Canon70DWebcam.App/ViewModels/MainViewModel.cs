@@ -280,9 +280,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public Visibility SdkNoticeVisibility => _sdkStatus.IsAvailable ? Visibility.Collapsed : Visibility.Visible;
 
     public string SdkNoticeText =>
-        "Canon EDSDK not detected. Download the Windows 64-bit EDSDK from Canon, unzip it, and copy its DLL files into the EDSDK folder next to this app.";
+        "The bundled Canon EDSDK could not be loaded. Reinstall Meerkat EOS, or use Locate folder to choose a folder containing the Windows 64-bit EDSDK DLLs.";
 
-    public string SdkNoticeTooltip => _sdkStatus.Error ?? "EDSDK.dll was not found in the application folder or the EDSDK subfolder.";
+    public string SdkNoticeTooltip => _sdkStatus.Error ?? "The bundled EDSDK.dll was not found next to the app or in its EDSDK folder.";
 
     public string SdkStatusLabel => _sdkStatus.IsAvailable ? "EDSDK: ready" : "EDSDK: missing";
 
@@ -1297,8 +1297,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         else if (!_sdkStatus.IsAvailable)
         {
-            title = "Canon EDSDK not installed";
-            subtitle = "Download the EDSDK and place its Windows 64-bit DLLs in the EDSDK folder. Or switch the source to Test pattern.";
+            title = "Canon EDSDK could not be loaded";
+            subtitle = "The bundled EDSDK is missing. Reinstall the app or use Locate folder. Or switch the source to Test pattern.";
         }
         else
         {

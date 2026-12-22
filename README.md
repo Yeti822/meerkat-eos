@@ -1,6 +1,8 @@
 # Meerkat EOS
 
-**Download the Windows app (66 MB):** [MeerkatEOS-win-x64.zip](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-win-x64.zip) · [SHA-256 checksum](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-win-x64.zip.sha256)
+**Download the Windows app (67 MB):** [MeerkatEOS-win-x64.zip](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-win-x64.zip) · [SHA-256 checksum](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-win-x64.zip.sha256)
+
+The Canon EDSDK is bundled; no separate Canon SDK setup is required. See [Bundled Canon EDSDK](#bundled-canon-edsdk).
 
 > The green **Code → Download ZIP** button on GitHub downloads source only and contains no executable. Use the release link above for the built app. Extract the ZIP, open the `MeerkatEOS-win-x64` folder, and run `MeerkatEOS.exe`.
 
@@ -34,6 +36,7 @@ Audio is not carried by this USB live-view path. Continue using an HDMI capture,
 ## Features
 
 - Connects to one Canon EOS 70D over USB through Canon's EDSDK.
+- Bundles Canon EDSDK 13.11.0 x64 and loads it automatically at startup; no separate SDK download/copy is required.
 - Live view preview inside the app, plus a DirectShow virtual camera for OBS.
 - 60 Hz live-view polling on a high-resolution timer, so the app keeps up with the 70D's real 30 fps feed instead of being limited by its own 30 Hz pacing.
 - Camera controls exposed in the app:
@@ -59,21 +62,18 @@ Audio is not carried by this USB live-view path. Continue using an HDMI capture,
 - Windows 11 (64-bit).
 - OBS Studio (64-bit). Validated with OBS Studio 33.0.3. The virtual camera is a 64-bit DirectShow filter.
 - Canon EOS 70D, powered on, with a data-capable USB cable.
-- Canon's EDSDK, downloaded separately from Canon (free; sign-up may be required).
+- Canon EDSDK 13.11.0 x64 — bundled with the app, no separate installation required.
 - The app package is self-contained; it does not require a separate .NET installation.
 
-### Canon EDSDK
+### Bundled Canon EDSDK
 
-Canon's EDSDK license does not allow this app to redistribute the SDK, so the EDSDK files are **not** included.
+Meerkat EOS bundles **Canon EOS Digital SDK (EDSDK) 13.11.0** runtime DLLs for Windows x64 (`EDSDK.dll` and `EdsImage.dll`) in its `EDSDK` folder. The app loads them automatically at startup; there is no separate download, copy or folder-selection step.
 
-1. Download the EDSDK from Canon's developer/SDK portal:
-   - EMEA: <https://developers.canon-europe.com/developers>
-   - Americas: <https://www.usa.canon.com/support/sdk>
-2. Extract it and find the **Windows 64-bit DLL folder**.
-3. Copy every DLL from that folder into the `EDSDK` folder next to `MeerkatEOS.exe`.
-4. Start the app. If the EDSDK notice is still shown, click **Locate folder…** and choose the folder that contains `EDSDK.dll`.
+EDSDK is Canon's proprietary software. It is redistributed with this app under the project owner's Canon EOS Digital SDK developer agreement, and use remains subject to Canon's EDSDK terms. If you package or redistribute the app yourself, make sure your distribution complies with Canon's agreement. This project is not affiliated with, sponsored by, or endorsed by Canon Inc.
 
-Use the full folder of DLLs, not just `EDSDK.dll`. Do not copy Canon's files into `C:\Windows`. If you change SDK files while the app is open, restart the app.
+For reference: <https://www.usa.canon.com/support/sdk>
+
+The notice is also in `EDSDK\EDSDK-NOTICE.txt`. If the app reports an EDSDK error, the files may be missing or quarantined by security software: reinstall the app, or use **Locate folder…** to select another folder containing the Windows 64-bit EDSDK DLLs. Do not copy Canon's files into `C:\Windows`.
 
 ---
 
@@ -169,11 +169,11 @@ If the capture app does not show the device after installation, restart the capt
 
 ### EDSDK not found / could not load
 
-- The notice at the top of the app appears until it finds `EDSDK.dll`.
-- Download the **Windows 64-bit** SDK and copy **all** DLL files from Canon's 64-bit DLL folder into the `EDSDK` folder.
+- The notice appears only if the bundled EDSDK could not be loaded.
+- The `EDSDK` folder next to `MeerkatEOS.exe` should contain `EDSDK.dll` and `EdsImage.dll`.
+- If the DLLs were quarantined or removed, restore them/reinstall the app.
+- If you have another Windows 64-bit EDSDK folder, use **Locate folder…** and select the folder containing `EDSDK.dll`.
 - Do not mix 32-bit and 64-bit files.
-- If you put the SDK elsewhere, use **Locate folder…** and select the folder containing `EDSDK.dll`.
-- Some EDSDK packages have a nested `Dll` / `x64` folder. Select the one containing the 64-bit `EDSDK.dll`.
 - If Windows SmartScreen/antivirus blocks the app or its DLLs, allow them for your own app folder.
 
 ### No camera found or camera busy
@@ -249,7 +249,7 @@ The log records mode, errors, connection events and the native/output live-view 
 4. Delete the extracted app folder.
 5. Optional: delete `%LOCALAPPDATA%\MeerkatEOS` to remove settings and logs.
 
-The EDSDK files you downloaded separately are in your app folder and go with it. No kernel driver, service or scheduled task is installed.
+The bundled EDSDK files are in the app's `EDSDK` folder and go with it. No kernel driver, service or scheduled task is installed.
 
 ---
 
@@ -257,7 +257,7 @@ The EDSDK files you downloaded separately are in your app folder and go with it.
 
 ```text
 MeerkatEOS.exe              app
-EDSDK\                           your Canon EDSDK files (not included)
+EDSDK\                           bundled Canon EDSDK 13.11.0 x64 runtime + notice
 VirtualCamera\UnityCaptureFilter64.dll   bundled DirectShow filter
 VirtualCamera\LICENSE-UnityCapture.txt   MIT licence and attribution
 docs\screenshot.png              this README's image
@@ -292,7 +292,7 @@ dotnet publish src\Canon70DWebcam.App\Canon70DWebcam.App.csproj `
   -c Release -r win-x64 --self-contained true -o dist\MeerkatEOS-win-x64
 ```
 
-The EDSDK is not needed to build or to run the tests.
+The app build includes the bundled EDSDK; the automated tests don't require a camera or any separate SDK installation.
 
 ### Developer diagnostics
 
@@ -319,7 +319,7 @@ src\Canon70DWebcam.Core\    camera session, EDSDK interop, frame pipeline, virtu
 src\Canon70DWebcam.App\     WPF UI, settings, logs
 tests\Canon70DWebcam.Tests\ hardware-free tests
 vendor\UnityCapture\        bundled filter binaries and licence
-EDSDK\                      placeholder for user-supplied Canon SDK files
+EDSDK\                      bundled Canon EDSDK 13.11.0 x64 runtime and notice
 ```
 
 ---
@@ -348,7 +348,7 @@ Things still caveated or untested:
 - Other capture applications besides FFmpeg and OBS were not tested.
 - The tested 70D's USB feed was 960×640, not native 1080p. True native 1080p from a 70D requires HDMI capture.
 
-The validation copy of the EDSDK 13.11.0 was not included in the distributed ZIP; Canon's licence requires each user to download the EDSDK from Canon. The test copy was used only for the hardware validation above.
+The app now bundles the Canon EDSDK 13.11.0 x64 runtime DLLs under the project owner's Canon developer agreement, so no separate library installation is needed. The same DLLs were used for the validation above.
 
 The EDSDK-facing code follows Canon's published EDSDK API and API reference. Other EOS 70D bodies, lenses and modes may still behave differently; use the logs and status messages if anything unexpected happens.
 
@@ -356,7 +356,7 @@ The EDSDK-facing code follows Canon's published EDSDK API and API reference. Oth
 
 ## Credits and licensing
 
-- **Canon EOS Digital SDK (EDSDK)** is required separately and remains under Canon's licence. It is not redistributed here. This project is not affiliated with or endorsed by Canon.
+- **Canon EOS Digital SDK (EDSDK)** 13.11.0 x64 is bundled with the app and redistributed under the project owner's Canon developer agreement. Use remains subject to Canon's terms. This project is not affiliated with or endorsed by Canon.
 - **UnityCapture** DirectShow filter, Copyright (c) 2018 Bernhard Schelling, based on UnityCam by MHD Yamen Saraiji, is included under the MIT licence. Its licence is in `VirtualCamera\LICENSE-UnityCapture.txt`.
 - .NET and WPF are Microsoft technologies.
 - The app icon and test-pattern artwork are part of this project.

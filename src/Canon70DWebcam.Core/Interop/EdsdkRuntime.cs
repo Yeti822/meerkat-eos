@@ -8,8 +8,8 @@ public sealed record EdsdkStatus(bool IsAvailable, string? Directory, string? Er
 
 /// <summary>
 /// Locates EDSDK.dll and hooks it up to the P/Invoke calls in <see cref="EdsdkNative"/>.
-/// EDSDK is intentionally not bundled with this application because Canon's license does
-/// not permit redistributing it; the end user downloads it from Canon.
+/// The Windows x64 EDSDK runtime is bundled in the app's EDSDK folder and is loaded
+/// automatically at startup; an explicit folder can still be supplied by the user.
 /// </summary>
 public static class EdsdkRuntime
 {
@@ -50,7 +50,7 @@ public static class EdsdkRuntime
             string? directory = FindSdkDirectoryCore();
             if (directory is null)
             {
-                error = "Canon's EDSDK.dll was not found. Download the EDSDK from Canon and place all of its Windows 64-bit DLLs in the EDSDK folder next to this app (or use Locate SDK folder).";
+                error = "Canon's EDSDK.dll was not found. Meerkat EOS ships with the Windows x64 EDSDK in its EDSDK folder; reinstall the app if that folder is missing, or use Locate SDK folder.";
                 return false;
             }
 

@@ -18,7 +18,7 @@
     <RootNamespace>Canon70DWebcam.App</RootNamespace>
     <AssemblyTitle>Meerkat EOS</AssemblyTitle>
     <Product>Meerkat EOS</Product>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NoWarn>$(NoWarn);NU1510</NoWarn>
@@ -33,7 +33,7 @@
     <Content Include="..\..\vendor\UnityCapture\UnityCaptureFilter64.dll" Link="VirtualCamera\UnityCaptureFilter64.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\vendor\UnityCapture\UnityCaptureFilter32.dll" Link="VirtualCamera\UnityCaptureFilter32.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\vendor\UnityCapture\LICENSE.txt" Link="VirtualCamera\LICENSE-UnityCapture.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="..\..\EDSDK\PUT-EDSDK-FILES-HERE.txt" Link="EDSDK\PUT-EDSDK-FILES-HERE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\EDSDK\*" Link="EDSDK\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\README.md" Link="README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\docs\screenshot.png" Link="docs\screenshot.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
