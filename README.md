@@ -1,5 +1,9 @@
 # Meerkat EOS
 
+**Download the Windows app (66 MB):** [MeerkatEOS-win-x64.zip](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-win-x64.zip) · [SHA-256 checksum](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-win-x64.zip.sha256)
+
+> The green **Code → Download ZIP** button on GitHub downloads source only and contains no executable. Use the release link above for the built app. Extract the ZIP, open the `MeerkatEOS-win-x64` folder, and run `MeerkatEOS.exe`.
+
 A Windows desktop app that replaces Canon EOS Utility for **Canon EOS 70D USB live-view streaming**. It talks to the camera through Canon's EDSDK, exposes the camera controls the SDK provides, and registers a real DirectShow virtual webcam that OBS can select like any other capture device.
 
 No kernel-mode driver, no Canon subscription, no EOS Webcam Utility.
