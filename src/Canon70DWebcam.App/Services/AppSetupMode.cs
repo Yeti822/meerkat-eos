@@ -173,8 +173,18 @@ internal static class AppSetupMode
                 ? Path.Combine(AppPaths.DiagnosticsDirectory, DiagnosticsService.DefaultBundleName())
                 : requestedPath;
 
-            DiagnosticsResult result = DiagnosticsService.BuildReportAsync().GetAwaiter().GetResult();
-            DiagnosticsService.SaveSupportBundleAsync(result, path).GetAwaiter().GetResult();
+            // Run the whole bundle write off the UI thread. Awaiting from this WPF
+            // startup handler and blocking with GetResult() would otherwise deadlock
+            // when the async file write tries to resume on the dispatcher thread.
+            Task.Run(
+                    async () =>
+                    {
+                        DiagnosticsResult result = await DiagnosticsService.BuildReportAsync();
+                        await DiagnosticsService.SaveSupportBundleAsync(result, path);
+                    })
+                .GetAwaiter()
+                .GetResult();
+
             AppLog.Write("Diagnostics", $"Wrote support bundle to {Path.GetFullPath(path)}.");
             return 0;
         }

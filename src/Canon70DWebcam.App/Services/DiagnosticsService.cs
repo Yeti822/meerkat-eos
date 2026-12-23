@@ -74,9 +74,10 @@ internal static class DiagnosticsService
         {
             Directory.CreateDirectory(tempRoot);
             await File.WriteAllTextAsync(
-                Path.Combine(tempRoot, "report.txt"),
-                result.Report,
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                    Path.Combine(tempRoot, "report.txt"),
+                    result.Report,
+                    new UTF8Encoding(encoderShouldEmitUTF8Identifier: false))
+                .ConfigureAwait(false);
 
             CopyIfExists(AppLog.LogFile, Path.Combine(tempRoot, "app.log"));
             CopyIfExists(
