@@ -29,6 +29,12 @@ public partial class App : Application
             return;
         }
 
+        if (AppSetupMode.TryRun(e.Args, out int setupExitCode))
+        {
+            Shutdown(setupExitCode);
+            return;
+        }
+
         AppUpdateInstaller.ScheduleCleanupFromCommandLine(e.Args);
 
         _instanceMutex = new Mutex(true, "MeerkatEOS.SingleInstance", out bool createdNew);

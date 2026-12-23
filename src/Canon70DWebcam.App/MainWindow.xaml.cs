@@ -439,6 +439,11 @@ public partial class MainWindow : Window
         finally
         {
             _cleanupComplete = true;
+
+            // Let the original Closing event return before issuing the final Close.
+            // DisposeAsync can complete synchronously, and calling Close re-entrantly
+            // while the window is still in its closing event throws InvalidOperationException.
+            await Task.Yield();
             Close();
         }
     }

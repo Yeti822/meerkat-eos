@@ -1,10 +1,14 @@
 # Meerkat EOS
 
-**Download the Windows app (67 MB):** [MeerkatEOS-win-x64.zip](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-win-x64.zip) · [SHA-256 checksum](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-win-x64.zip.sha256)
+**Download the Windows installer (~49 MB):** [MeerkatEOS-Setup.exe](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-Setup.exe) · [SHA-256 checksum](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-Setup.exe.sha256)
+
+Portable ZIP (also the asset used by the in-app updater): [MeerkatEOS-win-x64.zip](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-win-x64.zip) · [SHA-256 checksum](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-win-x64.zip.sha256)
 
 The Canon EDSDK is bundled; no separate Canon SDK setup is required. See [Bundled Canon EDSDK](#bundled-canon-edsdk).
 
-> The green **Code → Download ZIP** button on GitHub downloads source only and contains no executable. Use the release link above for the built app. Extract the ZIP, open the `MeerkatEOS-win-x64` folder, and run `MeerkatEOS.exe`.
+The installer is **per-user and needs no administrator rights**. It installs to `%LOCALAPPDATA%\Programs\MeerkatEOS`, creates a Start Menu shortcut and an uninstall entry, and registers the virtual camera automatically. Using the installer keeps the app and its DirectShow filter out of OneDrive/synced Documents folders.
+
+> The green **Code → Download ZIP** button on GitHub downloads source only and contains no executable. Use the installer or release ZIP above for the built app. If you use the portable ZIP, extract the whole folder outside OneDrive and run `MeerkatEOS.exe`.
 
 A Windows desktop app that replaces Canon EOS Utility for **Canon EOS 70D USB live-view streaming**. It talks to the camera through Canon's EDSDK, exposes the camera controls the SDK provides, and registers a real DirectShow virtual webcam that OBS can select like any other capture device.
 
@@ -51,6 +55,7 @@ Audio is not carried by this USB live-view path. Continue using an HDMI capture,
 - Output choices: 1280×720, 1920×1080, 2560×1440 (QHD / 2K) and 3840×2160 (4K UHD), at the camera's frame rate (up to 30 fps).
 - Fit (letterbox) or Fill (crop) output scaling. 4K uses a faster scaler and may run below 30 fps while the virtual-camera stream itself remains 30 fps.
 - Built-in test pattern so you can verify the virtual camera and OBS without the camera.
+- Per-user Windows installer (no administrator prompt) that installs to a local Programs folder, creates Start Menu and uninstall entries, and registers the virtual camera.
 - Automatic per-user virtual-camera registration at startup — no administrator prompt and no click needed; stale registrations from a moved app copy are repaired.
 - In-app removal of the virtual-camera registration (which suppresses auto-registration until you reinstall it manually).
 - **Check for updates** button that checks GitHub Releases and self-updates with SHA-256 verification.
@@ -65,6 +70,7 @@ Audio is not carried by this USB live-view path. Continue using an HDMI capture,
 - Canon EOS 70D, powered on, with a data-capable USB cable.
 - Canon EDSDK 13.11.0 x64 — bundled with the app, no separate installation required.
 - The app package is self-contained; it does not require a separate .NET installation.
+- The installer is per-user and installs to `%LOCALAPPDATA%\Programs\MeerkatEOS`; it does not require administrator rights.
 
 ### Bundled Canon EDSDK
 
@@ -80,19 +86,19 @@ The notice is also in `EDSDK\EDSDK-NOTICE.txt`. If the app reports an EDSDK erro
 
 ## Quick start
 
-### 1. Extract and launch
+### 1. Install and launch
 
-Extract the whole app folder (do not run from inside the ZIP). Launch:
+Run **MeerkatEOS-Setup.exe**. It installs the app, EDSDK, and virtual-camera filter under `%LOCALAPPDATA%\Programs\MeerkatEOS`, creates a Start Menu shortcut, registers the virtual camera, and adds an **Apps & Features** uninstall entry. No administrator rights are needed.
 
-```text
-MeerkatEOS.exe
-```
+If you prefer the portable ZIP, extract the whole folder outside OneDrive (do not run from inside the ZIP) and launch `MeerkatEOS.exe`.
+
+> Use one copy. If you previously used a portable copy, stop using and remove it after installing; launching that older copy would re-register the virtual camera to its old path.
 
 ### 2. Virtual camera (automatic)
 
-On startup the app automatically registers a user-mode DirectShow filter for your Windows user only (no administrator rights needed). The device is named **Meerkat EOS Virtual Camera**.
+The installer registers the user-mode DirectShow filter. On startup, the app also checks the registration and repairs it if it is missing or stale. The device is named **Meerkat EOS Virtual Camera**.
 
-If OBS was already running on the first launch, restart OBS after this step. The **Install virtual camera** / **Reinstall virtual camera** buttons remain available if the device is ever missing or if you previously used **Remove user registration**.
+If OBS was already running during installation or first launch, fully close and reopen OBS. The **Install virtual camera** / **Reinstall virtual camera** buttons remain available if the device is ever missing or if you previously used **Remove user registration**.
 
 ### 3. Verify without the camera (recommended)
 
@@ -130,7 +136,7 @@ Use **Check for updates** in the footer. The app reads the latest release of <ht
 
 If you accept, it downloads `MeerkatEOS-win-x64.zip` and its SHA-256 file, verifies the hash, extracts the release, closes, replaces the app files, and restarts. The app folder must be writable; no administrator rights are used. OBS can normally stay open. If an update includes a changed virtual-camera filter and OBS is using the old one, the app tells you to close OBS and click the button again.
 
-The updater is included from version 1.3.0 onward. If a download or check fails, the app shows the error and remains usable; the release can still be downloaded manually from the Releases page.
+The updater is included from version 1.3.0 onward. The per-user installer is included from version 1.4.0 onward; it places the app in a writable local folder, so the in-app updater continues to work without administrator rights. Future releases do not require rerunning the installer: use **Check for updates**. If a download or check fails, the app shows the error and remains usable; the release can also be downloaded manually from the Releases page.
 
 ---
 
@@ -170,8 +176,9 @@ The virtual camera is the 64-bit DirectShow source filter from **UnityCapture** 
 - The app holds the camera directly, not EOS Utility or EOS Webcam Utility.
 - To remove the registration: open the **Output** tab and click **Remove user registration**. That suppresses automatic startup registration until you use **Install virtual camera** / **Reinstall virtual camera** again.
 - On every startup the app checks that the registration points at the current app copy and repairs it automatically if it is missing or stale.
+- The installer registers the filter from its local `%LOCALAPPDATA%\Programs\MeerkatEOS` folder. Keep using the installed copy; a portable copy under OneDrive/synced Documents can leave the registered DLL unavailable to OBS.
 
-If the capture app does not show the device after installation, restart the capture app. If it still does not appear, check that the app reports it as installed in the Virtual Camera status row. If an older UnityCapture installation already exists as “Unity Video Capture”, use **Reinstall virtual camera** on the Output tab to register it under this app's name.
+If the capture app does not show the device after installation, fully restart the capture app. If it still does not appear, check that the app reports it as installed in the Virtual Camera status row. If an older UnityCapture installation already exists as “Unity Video Capture”, use **Reinstall virtual camera** on the Output tab to register it under this app's name.
 
 ---
 
@@ -203,6 +210,17 @@ The app tries for about five seconds, then reports the problem and closes the co
 - Make sure EOS Utility is fully closed.
 - Check that the lens is attached and the camera is not in sleep mode.
 - Reconnect and try again.
+
+### OBS does not list Meerkat EOS Virtual Camera
+
+1. Use the **installer** and run the app from `%LOCALAPPDATA%\Programs\MeerkatEOS`. Do not run a portable copy from OneDrive or a synced Documents folder; OBS must load the filter DLL from the registered path, and OneDrive/sync or controlled-folder protection can make that path unavailable to OBS.
+2. In the app, check the **VIRTUAL CAMERA** row. It should say **Installed as “Meerkat EOS Virtual Camera”**. If not, open **Output** and click **Reinstall virtual camera**.
+3. Fully close OBS (confirm `obs64.exe` is gone in Task Manager), then reopen it.
+4. Add **Video Capture Device** and choose **Meerkat EOS Virtual Camera**; do not use Audio Input Capture.
+5. Confirm OBS Studio is 64-bit and current. The filter is 64-bit DirectShow.
+6. If another copy of Meerkat EOS was previously used from a different folder, stop using and remove it; starting it can re-register the camera to that old folder.
+
+OBS has a Windows DLL blocklist for the older generic `UnityCaptureFilter64bit.dll`; this app registers the differently named `UnityCaptureFilter64.dll`. A `Blocked loading` line in the OBS log is still worth checking if none of the above helps.
 
 ### OBS shows a coloured card instead of the camera
 
@@ -253,11 +271,14 @@ The log records mode, errors, connection events and the native/output live-view 
 
 ## Uninstall
 
-1. Open the app's **Output** tab.
-2. Click **Remove user registration** and confirm, so OBS stops seeing the virtual camera.
-3. Close the app.
-4. Delete the extracted app folder.
-5. Optional: delete `%LOCALAPPDATA%\MeerkatEOS` to remove settings and logs.
+For the installed app:
+
+1. Close OBS and Meerkat EOS.
+2. Open **Windows Settings → Apps → Installed apps**, select **Meerkat EOS**, and choose **Uninstall**.
+3. The uninstaller removes the app files, Start Menu shortcut, uninstall entry, and the per-user virtual-camera registration.
+4. Optional: delete `%LOCALAPPDATA%\MeerkatEOS` to remove settings and logs.
+
+For a portable copy, open **Output**, click **Remove user registration**, close the app, and delete the extracted folder.
 
 The bundled EDSDK files are in the app's `EDSDK` folder and go with it. No kernel driver, service or scheduled task is installed.
 
@@ -265,30 +286,34 @@ The bundled EDSDK files are in the app's `EDSDK` folder and go with it. No kerne
 
 ## Files and settings
 
+Installed location:
+
 ```text
-MeerkatEOS.exe              app
-EDSDK\                           bundled Canon EDSDK 13.11.0 x64 runtime + notice
-VirtualCamera\UnityCaptureFilter64.dll   bundled DirectShow filter
-VirtualCamera\LICENSE-UnityCapture.txt   MIT licence and attribution
-docs\screenshot.png              this README's image
-README.md
-THIRD-PARTY-NOTICES.md
+%LOCALAPPDATA%\Programs\MeerkatEOS\
+  MeerkatEOS.exe              app
+  EDSDK\                           bundled Canon EDSDK 13.11.0 x64 runtime + notice
+  VirtualCamera\UnityCaptureFilter64.dll   bundled DirectShow filter
+  VirtualCamera\LICENSE-UnityCapture.txt   MIT licence and attribution
+  docs\screenshot.png              this README's image
+  README.md
+  THIRD-PARTY-NOTICES.md
+  unins000.exe                     uninstaller
 ```
 
-User data:
+User data (shared by installed and portable copies):
 
 ```text
 %LOCALAPPDATA%\MeerkatEOS\settings.json
 %LOCALAPPDATA%\MeerkatEOS\logs\app.log
 ```
 
-The app is a portable desktop app and is not code-signed. Windows SmartScreen may warn the first time; use "More info → Run anyway" if you trust the file.
+The app ships as a per-user installer and as a portable ZIP. It is not code-signed. Windows SmartScreen may warn the first time; use "More info → Run anyway" if you trust the file.
 
 ---
 
 ## Build and test
 
-Requirements: Windows 11, .NET 11 SDK.
+Requirements: Windows 11, .NET 11 SDK, and Inno Setup 6 for the installer.
 
 ```powershell
 # Build everything
@@ -300,9 +325,12 @@ dotnet test tests\Canon70DWebcam.Tests\Canon70DWebcam.Tests.csproj
 # Self-contained publish
 dotnet publish src\Canon70DWebcam.App\Canon70DWebcam.App.csproj `
   -c Release -r win-x64 --self-contained true -o dist\MeerkatEOS-win-x64
+
+# Compile the per-user installer (Inno Setup 6)
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\MeerkatEOS.iss
 ```
 
-The app build includes the bundled EDSDK; the automated tests don't require a camera or any separate SDK installation.
+The app build includes the bundled EDSDK; the automated tests don't require a camera or any separate SDK installation. The installer compiles from `dist\MeerkatEOS-win-x64` to `dist\MeerkatEOS-Setup.exe`.
 
 ### Developer diagnostics
 
@@ -328,6 +356,7 @@ MeerkatEOS.exe --demo --connect --snapshot C:\temp\ui.png --tab 3
 src\Canon70DWebcam.Core\    camera session, EDSDK interop, frame pipeline, virtual-camera sender
 src\Canon70DWebcam.App\     WPF UI, settings, logs
 tests\Canon70DWebcam.Tests\ hardware-free tests
+installer\MeerkatEOS.iss    per-user Inno Setup installer
 vendor\UnityCapture\        bundled filter binaries and licence
 EDSDK\                      bundled Canon EDSDK 13.11.0 x64 runtime and notice
 ```
@@ -347,6 +376,8 @@ Hardware validation was performed on a physical **Canon EOS 70D** (firmware 1.1.
 - The app's per-user virtual camera appeared to FFmpeg and to **OBS Studio 33.0.3** as **Meerkat EOS Virtual Camera**. A final OBS recording after the rename was 1920×1080 at 30 fps (H.264, 120 frames over 4 seconds). FFmpeg also captured the real camera through the virtual camera at 1920×1080/30.
 - 35 automated tests pass, covering value mapping, 1080p composition, UnityCapture's vertical-flip requirement, JPEG decoding, the test source, release-version comparison and the virtual-camera shared-memory handshake.
 - The test-pattern virtual-camera path was also captured through FFmpeg, and the UI was checked with an off-screen WPF render.
+- The version 1.4.0 per-user installer was tested on Windows 11 under a non-administrator account: silent install, Start Menu shortcut, Add/Remove Programs entry, app launch, and the virtual-camera registration moving to `%LOCALAPPDATA%\Programs\MeerkatEOS\VirtualCamera\UnityCaptureFilter64.dll`. Uninstall removed the app files, shortcut, uninstall entry, and virtual-camera registration. The app closed without the earlier shutdown exception.
+- The in-app updater was tested end to end from a temporary 1.2.9 build against the public v1.3.0 release: GitHub check, SHA-256 verification, file swap, and restart as 1.3.0.
 
 Things still caveated or untested:
 
