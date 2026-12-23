@@ -282,7 +282,7 @@ Useful key IDs:
 
 - **Repo:** <https://github.com/Yeti822/meerkat-eos> (public).
 - **Original development checkout:** `C:\Users\Yeti8\Documents\deepseek-harness\Naughty workspace\canon70d-webcam` (development PC, user `Yeti8`).
-- **Current main commit:** `171e156` (Fix deferred diagnostics bundle deadlock).
+- **App/release commit:** `171e156` (Fix deferred diagnostics bundle deadlock); repository main also contains this handover document.
 - **Current version:** **1.5.0**.
 - **Latest release:** <https://github.com/Yeti822/meerkat-eos/releases/tag/v1.5.0>.
 - **Installer (per-user, no admin):** [MeerkatEOS-Setup.exe](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-Setup.exe).
