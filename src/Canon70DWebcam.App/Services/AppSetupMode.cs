@@ -23,6 +23,24 @@ internal static class AppSetupMode
             return true;
         }
 
+        if (HasArgument(args, "--clean-orphaned-video-devices"))
+        {
+            exitCode = CleanOrphanedVideoDevices();
+            return true;
+        }
+
+        if (HasArgument(args, "--diagnostics-report"))
+        {
+            exitCode = WriteDiagnosticsReport(GetArgumentValue(args, "--diagnostics-report"));
+            return true;
+        }
+
+        if (HasArgument(args, "--diagnostics-bundle"))
+        {
+            exitCode = WriteDiagnosticsBundle(GetArgumentValue(args, "--diagnostics-bundle"));
+            return true;
+        }
+
         exitCode = 0;
         return false;
     }
@@ -76,6 +94,108 @@ internal static class AppSetupMode
             AppLog.WriteException("Setup unregister virtual camera", ex);
             return 1;
         }
+    }
+
+    private static int CleanOrphanedVideoDevices()
+    {
+        try
+        {
+            bool elevated = WindowsProcessProbe.IsCurrentProcessElevated();
+            DirectShowCleanupResult result = DirectShowVideoDeviceInventory.RemoveOrphaned(
+                includeSystemWide: elevated,
+                isElevated: elevated);
+
+            AppLog.Write(
+                "DirectShow repair",
+                $"Removed broken video-device entries: HKCU={result.RemovedCurrentUser}; HKLM={result.RemovedLocalMachine}; requires-admin={result.RequiresAdministrator.Count}; failures={result.Failures.Count}.");
+
+            if (result.Failures.Count > 0)
+            {
+                foreach (string failure in result.Failures)
+                {
+                    AppLog.Write("DirectShow repair", "Failure: " + failure);
+                }
+            }
+
+            if (result.RequiresAdministrator.Count > 0 && !elevated)
+            {
+                foreach (string entry in result.RequiresAdministrator)
+                {
+                    AppLog.Write("DirectShow repair", "Requires administrator: " + entry);
+                }
+            }
+
+            return result.Failures.Count == 0 &&
+                   (elevated || result.RequiresAdministrator.Count == 0)
+                ? 0
+                : 1;
+        }
+        catch (Exception ex)
+        {
+            AppLog.WriteException("DirectShow repair", ex);
+            return 1;
+        }
+    }
+
+    private static int WriteDiagnosticsReport(string? requestedPath)
+    {
+        try
+        {
+            string path = string.IsNullOrWhiteSpace(requestedPath)
+                ? Path.Combine(
+                    AppPaths.DiagnosticsDirectory,
+                    DiagnosticsService.DefaultReportName())
+                : requestedPath;
+
+            string? directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            DiagnosticsResult result = DiagnosticsService.BuildReportAsync().GetAwaiter().GetResult();
+            File.WriteAllText(path, result.Report);
+            AppLog.Write("Diagnostics", $"Wrote diagnostics report to {Path.GetFullPath(path)}.");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            AppLog.WriteException("Diagnostics", ex);
+            return 1;
+        }
+    }
+
+    private static int WriteDiagnosticsBundle(string? requestedPath)
+    {
+        try
+        {
+            string path = string.IsNullOrWhiteSpace(requestedPath)
+                ? Path.Combine(AppPaths.DiagnosticsDirectory, DiagnosticsService.DefaultBundleName())
+                : requestedPath;
+
+            DiagnosticsResult result = DiagnosticsService.BuildReportAsync().GetAwaiter().GetResult();
+            DiagnosticsService.SaveSupportBundleAsync(result, path).GetAwaiter().GetResult();
+            AppLog.Write("Diagnostics", $"Wrote support bundle to {Path.GetFullPath(path)}.");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            AppLog.WriteException("Diagnostics bundle", ex);
+            return 1;
+        }
+    }
+
+    private static string? GetArgumentValue(string[] args, string name)
+    {
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
+            {
+                return args[i + 1];
+            }
+        }
+
+        return null;
     }
 
     private static bool HasArgument(string[] args, string name)

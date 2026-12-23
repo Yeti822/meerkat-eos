@@ -18,7 +18,7 @@
     <RootNamespace>Canon70DWebcam.App</RootNamespace>
     <AssemblyTitle>Meerkat EOS</AssemblyTitle>
     <Product>Meerkat EOS</Product>
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NoWarn>$(NoWarn);NU1510</NoWarn>

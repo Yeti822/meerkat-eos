@@ -53,6 +53,7 @@ public partial class MainWindow : Window
         string[] args = Environment.GetCommandLineArgs();
         bool demo = args.Any(a => a.Equals("--demo", StringComparison.OrdinalIgnoreCase));
         bool connect = args.Any(a => a.Equals("--connect", StringComparison.OrdinalIgnoreCase));
+        bool diagnostics = args.Any(a => a.Equals("--diagnostics", StringComparison.OrdinalIgnoreCase));
         string? snapshotPath = GetArgumentValue(args, "--snapshot");
         string? tabText = GetArgumentValue(args, "--tab");
 
@@ -86,6 +87,11 @@ public partial class MainWindow : Window
             await Task.Delay(2500);
             RenderSnapshot(snapshotPath);
             Close();
+        }
+        else if (diagnostics)
+        {
+            await Task.Delay(300);
+            OpenDiagnostics();
         }
     }
 
@@ -353,6 +359,32 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             ShowError("Logs", $"Could not open the log folder: {ex.Message}");
+        }
+    }
+
+    private void DiagnosticsButton_Click(object sender, RoutedEventArgs e)
+    {
+        AppLog.Write("Diagnostics", "Diagnostics button clicked.");
+        OpenDiagnostics();
+    }
+
+    private void OpenDiagnostics()
+    {
+        try
+        {
+            AppLog.Write("Diagnostics", "Opening diagnostics window.");
+            var diagnostics = new DiagnosticsWindow(_viewModel)
+            {
+                Owner = this,
+            };
+            diagnostics.ShowDialog();
+            AppLog.Write("Diagnostics", "Diagnostics window closed.");
+            _viewModel.RefreshVirtualCameraStatus();
+        }
+        catch (Exception ex)
+        {
+            AppLog.WriteException("Open diagnostics", ex);
+            ShowError("Diagnostics", $"Could not open diagnostics: {ex.Message}");
         }
     }
 

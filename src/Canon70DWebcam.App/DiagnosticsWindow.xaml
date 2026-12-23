@@ -1,0 +1,124 @@
+<Window x:Class="Canon70DWebcam.App.DiagnosticsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Meerkat EOS diagnostics"
+        Width="1060"
+        Height="760"
+        MinWidth="820"
+        MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BgBrush}"
+        Foreground="{StaticResource TextBrush}"
+        FontFamily="{StaticResource UiFont}"
+        Icon="Assets/app.ico"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        Loaded="Window_Loaded"
+        SourceInitialized="Window_SourceInitialized">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="Diagnose &amp; repair"
+                       FontSize="21"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="Checks the installed copy, Meerkat's DirectShow registration, the Windows video-device list OBS uses, OBS's process/account/version, camera privacy, and the current OBS log."
+                       Style="{StaticResource Caption}"
+                       Margin="0,4,0,0" />
+        </StackPanel>
+
+        <Border Grid.Row="1"
+                Background="#101720"
+                BorderBrush="#223040"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="14,12"
+                Margin="0,14,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock x:Name="StatusText"
+                               Text="Ready"
+                               FontSize="13"
+                               FontWeight="SemiBold" />
+                    <TextBlock Text="Repair re-registers the camera and removes only broken DirectShow video-device entries whose filter DLL is missing. Normal cameras and the Meerkat registration are preserved."
+                               Style="{StaticResource Caption}"
+                               Margin="0,3,0,0" />
+                </StackPanel>
+                <TextBlock x:Name="PrivilegeText"
+                           Grid.Column="1"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           Margin="14,0,0,0" />
+            </Grid>
+        </Border>
+
+        <TextBox x:Name="ReportBox"
+                 Grid.Row="2"
+                 IsReadOnly="True"
+                 AcceptsReturn="True"
+                 FontFamily="Consolas"
+                 FontSize="12"
+                 Foreground="{StaticResource TextBrush}"
+                 Background="{StaticResource InputBrush}"
+                 BorderBrush="{StaticResource BorderBrush}"
+                 BorderThickness="1"
+                 Padding="12"
+                 TextWrapping="NoWrap"
+                 VerticalScrollBarVisibility="Auto"
+                 HorizontalScrollBarVisibility="Auto"
+                 VerticalContentAlignment="Top"
+                 AutomationProperties.Name="Diagnostic report" />
+
+        <Grid Grid.Row="3" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="RunDiagnosticsButton"
+                        Content="Run diagnostics"
+                        Style="{StaticResource SecondaryButton}"
+                        Click="RunDiagnosticsButton_Click"
+                        AutomationProperties.Name="Run diagnostics"
+                        Margin="0,0,8,0" />
+                <Button x:Name="RepairButton"
+                        Content="Repair"
+                        Style="{StaticResource PrimaryButton}"
+                        Click="RepairButton_Click"
+                        AutomationProperties.Name="Repair"
+                        ToolTip="Re-register the virtual camera and remove broken DirectShow device registrations."
+                        Margin="0,0,8,0" />
+                <Button x:Name="CopyReportButton"
+                        Content="Copy report"
+                        Style="{StaticResource GhostButton}"
+                        Click="CopyReportButton_Click"
+                        AutomationProperties.Name="Copy diagnostic report"
+                        Margin="0,0,8,0" />
+                <Button x:Name="SaveBundleButton"
+                        Content="Save support bundle…"
+                        Style="{StaticResource GhostButton}"
+                        Click="SaveBundleButton_Click"
+                        AutomationProperties.Name="Save support bundle"
+                        ToolTip="Saves the report, app logs, settings and recent OBS logs as a ZIP to send for support."
+                        Margin="0,0,8,0" />
+            </StackPanel>
+            <Button x:Name="CloseButton"
+                    Grid.Column="1"
+                    Content="Close"
+                    Style="{StaticResource GhostButton}"
+                    Click="CloseButton_Click"
+                    IsCancel="True"
+                    AutomationProperties.Name="Close diagnostics" />
+        </Grid>
+    </Grid>
+</Window>

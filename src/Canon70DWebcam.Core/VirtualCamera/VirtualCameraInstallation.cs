@@ -15,9 +15,9 @@ public static class VirtualCameraInstallation
     public const string RecommendedFriendlyName = "Meerkat EOS Virtual Camera";
 
     // UnityCapture uses one CLSID for 64-bit and a different one for 32-bit.
-    private const string FilterClsid64 = "{5C2CD55C-92AD-4999-8666-912BD3E70010}";
-    private const string FilterClsid32 = "{5C2CD55C-92AD-4999-8666-912BD3E70020}";
-    private const string VideoInputDeviceCategory = "{860BB310-5D01-11D0-BD3B-00A0C911CE86}";
+    public const string FilterClsid64 = "{5C2CD55C-92AD-4999-8666-912BD3E70010}";
+    public const string FilterClsid32 = "{5C2CD55C-92AD-4999-8666-912BD3E70020}";
+    public const string VideoInputDeviceCategory = "{860BB310-5D01-11D0-BD3B-00A0C911CE86}";
 
     public static VirtualCameraStatus GetStatus()
     {

@@ -58,6 +58,7 @@ Audio is not carried by this USB live-view path. Continue using an HDMI capture,
 - Per-user Windows installer (no administrator prompt) that installs to a local Programs folder, creates Start Menu and uninstall entries, and registers the virtual camera.
 - Automatic per-user virtual-camera registration at startup — no administrator prompt and no click needed; stale registrations from a moved app copy are repaired.
 - In-app removal of the virtual-camera registration (which suppresses auto-registration until you reinstall it manually).
+- Built-in **Diagnose & repair** window that checks the installed copy, Windows DirectShow video-device enumeration, broken filter registrations, OBS process/account/architecture, camera privacy, and OBS logs; it can re-register the camera and remove broken DirectShow entries, and save a support bundle.
 - **Check for updates** button that checks GitHub Releases and self-updates with SHA-256 verification.
 - Logs and settings under `%LOCALAPPDATA%\MeerkatEOS`.
 
@@ -140,6 +141,32 @@ The updater is included from version 1.3.0 onward. The per-user installer is inc
 
 ---
 
+## Diagnose & repair
+
+Click **Diagnose** in the footer to open the diagnostic window. It checks:
+
+- The running app version and whether it is the installed copy.
+- The per-user Meerkat virtual-camera registration and filter DLL.
+- The Windows DirectShow **Video Input Device** list that OBS itself uses.
+- Broken DirectShow video-device entries whose filter DLL is missing.
+- OBS's running process, version, 64/32-bit architecture, Windows user and elevation.
+- Camera privacy settings for desktop apps.
+- The latest OBS logs, including DirectShow/video-device errors.
+
+The **Repair** button re-registers Meerkat's virtual camera and removes only broken DirectShow entries whose filter DLL is missing. It does not remove normal cameras or the Meerkat registration. Broken per-user entries are removed directly; broken system-wide (`HKLM`) entries trigger one UAC prompt. Restart OBS afterward.
+
+**Copy report** copies the text report. **Save support bundle…** writes a ZIP with the report, app log, settings, and recent OBS logs. The report and bundle contain local paths and Windows user names; review before sharing.
+
+The same report can be produced from a command prompt:
+
+```text
+MeerkatEOS.exe --diagnostics
+MeerkatEOS.exe --diagnostics-report C:\temp\report.txt
+MeerkatEOS.exe --diagnostics-bundle C:\temp\support.zip
+```
+
+---
+
 ## Camera controls
 
 The app reads the camera's current values and the list of values the camera says it accepts. Unavailable controls are disabled. Some values (such as shooting mode and AF operation) are shown for information but are read-only in Canon's EDSDK on the 70D.
@@ -213,12 +240,13 @@ The app tries for about five seconds, then reports the problem and closes the co
 
 ### OBS does not list Meerkat EOS Virtual Camera
 
-1. Use the **installer** and run the app from `%LOCALAPPDATA%\Programs\MeerkatEOS`. Do not run a portable copy from OneDrive or a synced Documents folder; OBS must load the filter DLL from the registered path, and OneDrive/sync or controlled-folder protection can make that path unavailable to OBS.
-2. In the app, check the **VIRTUAL CAMERA** row. It should say **Installed as “Meerkat EOS Virtual Camera”**. If not, open **Output** and click **Reinstall virtual camera**.
-3. Fully close OBS (confirm `obs64.exe` is gone in Task Manager), then reopen it.
-4. Add **Video Capture Device** and choose **Meerkat EOS Virtual Camera**; do not use Audio Input Capture.
-5. Confirm OBS Studio is 64-bit and current. The filter is 64-bit DirectShow.
-6. If another copy of Meerkat EOS was previously used from a different folder, stop using and remove it; starting it can re-register the camera to that old folder.
+1. Click **Diagnose** in the app footer and run the diagnostics. Use **Save support bundle…** if you need to send the report. Use **Repair** if broken video-device entries are found, then fully restart OBS.
+2. Use the **installer** and run the app from `%LOCALAPPDATA%\Programs\MeerkatEOS`. Do not run a portable copy from OneDrive or a synced Documents folder; OBS must load the filter DLL from the registered path, and OneDrive/sync or controlled-folder protection can make that path unavailable to OBS.
+3. In the app, check the **VIRTUAL CAMERA** row. It should say **Installed as “Meerkat EOS Virtual Camera”**. If not, open **Output** and click **Reinstall virtual camera**.
+4. Fully close OBS (confirm `obs64.exe` is gone in Task Manager), then reopen it.
+5. Add **Video Capture Device** and choose **Meerkat EOS Virtual Camera**; do not use Audio Input Capture.
+6. Confirm OBS Studio is 64-bit and current. The filter is 64-bit DirectShow.
+7. If another copy of Meerkat EOS was previously used from a different folder, stop using and remove it; starting it can re-register the camera to that old folder.
 
 OBS has a Windows DLL blocklist for the older generic `UnityCaptureFilter64bit.dll`; this app registers the differently named `UnityCaptureFilter64.dll`. A `Blocked loading` line in the OBS log is still worth checking if none of the above helps.
 
@@ -342,6 +370,9 @@ The app supports these hidden command-line switches (useful for UI checks):
 --snapshot <path>   after 2.5 seconds, render the app's UI to a PNG and exit
 --tab <0-3>         select the Exposure/Color/Focus/Output tab
 --stats             log input/output and virtual-camera send stats every 2 seconds
+--diagnostics       open the Diagnose & repair window after startup
+--diagnostics-report <path>   write a diagnostics text report and exit
+--diagnostics-bundle <path>   write a diagnostics support ZIP and exit
 ```
 
 Example:
@@ -377,6 +408,7 @@ Hardware validation was performed on a physical **Canon EOS 70D** (firmware 1.1.
 - 35 automated tests pass, covering value mapping, 1080p composition, UnityCapture's vertical-flip requirement, JPEG decoding, the test source, release-version comparison and the virtual-camera shared-memory handshake.
 - The test-pattern virtual-camera path was also captured through FFmpeg, and the UI was checked with an off-screen WPF render.
 - The version 1.4.0 per-user installer was tested on Windows 11 under a non-administrator account: silent install, Start Menu shortcut, Add/Remove Programs entry, app launch, and the virtual-camera registration moving to `%LOCALAPPDATA%\Programs\MeerkatEOS\VirtualCamera\UnityCaptureFilter64.dll`. Uninstall removed the app files, shortcut, uninstall entry, and virtual-camera registration. The app closed without the earlier shutdown exception.
+- The 1.5.0 diagnostics tool was exercised against the installed app: Windows DirectShow enumeration listed Meerkat; a deliberately created broken video-device registration was detected and removed while Meerkat's registration remained; OBS 33.0.3's process, 64-bit architecture, and matching Windows user were detected; the report and support bundle were generated; and the Repair button completed with no remaining broken entries.
 - The in-app updater was tested end to end from a temporary 1.2.9 build against the public v1.3.0 release: GitHub check, SHA-256 verification, file swap, and restart as 1.3.0.
 
 Things still caveated or untested:
