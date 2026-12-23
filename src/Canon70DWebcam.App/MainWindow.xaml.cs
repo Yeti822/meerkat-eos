@@ -10,6 +10,7 @@ using System.Windows.Media.Imaging;
 using Canon70DWebcam.App.Services;
 using Canon70DWebcam.App.ViewModels;
 using Canon70DWebcam.Core.Models;
+using Canon70DWebcam.Core.Updates;
 using Microsoft.Win32;
 
 namespace Canon70DWebcam.App;
@@ -22,6 +23,7 @@ public partial class MainWindow : Window
     private WriteableBitmap? _previewBitmap;
     private bool _closingHandled;
     private bool _cleanupComplete;
+    private bool _updateInProgress;
 
     public MainWindow()
     {
@@ -63,6 +65,10 @@ public partial class MainWindow : Window
         {
             ControlTabs.SelectedIndex = Math.Clamp(tabIndex, 0, ControlTabs.Items.Count - 1);
         }
+
+        // Zero-setup registration: repair a missing/stale per-user registration before the
+        // user reaches OBS. An explicit "Remove user registration" suppresses this.
+        await _viewModel.EnsureVirtualCameraRegisteredAsync();
 
         if (connect)
         {
@@ -244,6 +250,97 @@ public partial class MainWindow : Window
         }
 
         await _viewModel.FocusAsync(step);
+    }
+
+    private async void CheckForUpdatesButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updateInProgress)
+        {
+            return;
+        }
+
+        _updateInProgress = true;
+        bool launched = false;
+        CheckForUpdatesButton.IsEnabled = false;
+
+        try
+        {
+            CheckForUpdatesButton.Content = "Checking…";
+            _viewModel.SetStatusMessage("Checking GitHub for updates…");
+
+            UpdateCheckResult check = await AppUpdateService.CheckAsync();
+            if (!check.IsUpdateAvailable)
+            {
+                CheckForUpdatesButton.Content = "Check for updates";
+                string current = ReleaseVersion.Format(check.CurrentVersion);
+                _viewModel.SetStatusMessage($"Meerkat EOS is up to date ({current}).", StatusSeverity.Success);
+                MessageBox.Show(
+                    this,
+                    $"You are running the latest version of Meerkat EOS ({current}).",
+                    "Meerkat EOS updates",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            AppReleaseInfo release = check.Release!;
+            string latest = ReleaseVersion.Format(release.Version);
+            string installed = ReleaseVersion.Format(check.CurrentVersion);
+            MessageBoxResult answer = MessageBox.Show(
+                this,
+                $"Meerkat EOS {latest} is available (you have {installed}).\n\n" +
+                "Download and install it now? Meerkat EOS will close and restart.",
+                "Update available",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (answer != MessageBoxResult.Yes)
+            {
+                _viewModel.SetStatusMessage($"Update to Meerkat EOS {latest} was postponed.");
+                return;
+            }
+
+            CheckForUpdatesButton.Content = "Downloading…";
+            _viewModel.SetStatusMessage($"Downloading Meerkat EOS {latest}…");
+            var progress = new Progress<double?>(
+                percent =>
+                {
+                    if (percent is double value)
+                    {
+                        int wholePercent = (int)Math.Clamp(value, 0, 100);
+                        CheckForUpdatesButton.Content = $"Updating {wholePercent}%";
+                        _viewModel.SetStatusMessage($"Downloading Meerkat EOS {latest}… {wholePercent}%");
+                    }
+                });
+
+            PreparedUpdate prepared = await AppUpdateService.PrepareAsync(release, progress);
+            CheckForUpdatesButton.Content = "Restarting…";
+            _viewModel.SetStatusMessage($"Update {latest} is ready. Restarting Meerkat EOS…", StatusSeverity.Success);
+            AppUpdateService.LaunchUpdate(prepared);
+            launched = true;
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            AppLog.WriteException("Check for updates", ex);
+            _viewModel.SetStatusMessage("Update failed. See the details in the dialog.", StatusSeverity.Error);
+            MessageBox.Show(
+                this,
+                $"The update could not be completed:\n\n{ex.Message}\n\n" +
+                $"You can also download the latest release from:\n{AppUpdateService.ReleasesPageUrl}",
+                "Meerkat EOS update",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+        finally
+        {
+            _updateInProgress = false;
+            if (!launched)
+            {
+                CheckForUpdatesButton.Content = "Check for updates";
+                CheckForUpdatesButton.IsEnabled = true;
+            }
+        }
     }
 
     private void OpenLogsButton_Click(object sender, RoutedEventArgs e)

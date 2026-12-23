@@ -51,8 +51,9 @@ Audio is not carried by this USB live-view path. Continue using an HDMI capture,
 - Output choices: 1280×720, 1920×1080, 2560×1440 (QHD / 2K) and 3840×2160 (4K UHD), at the camera's frame rate (up to 30 fps).
 - Fit (letterbox) or Fill (crop) output scaling. 4K uses a faster scaler and may run below 30 fps while the virtual-camera stream itself remains 30 fps.
 - Built-in test pattern so you can verify the virtual camera and OBS without the camera.
-- Per-user virtual-camera registration; **no administrator prompt** is needed.
-- In-app removal of the virtual-camera registration.
+- Automatic per-user virtual-camera registration at startup — no administrator prompt and no click needed; stale registrations from a moved app copy are repaired.
+- In-app removal of the virtual-camera registration (which suppresses auto-registration until you reinstall it manually).
+- **Check for updates** button that checks GitHub Releases and self-updates with SHA-256 verification.
 - Logs and settings under `%LOCALAPPDATA%\MeerkatEOS`.
 
 ---
@@ -87,13 +88,11 @@ Extract the whole app folder (do not run from inside the ZIP). Launch:
 MeerkatEOS.exe
 ```
 
-### 2. Install the virtual camera
+### 2. Virtual camera (automatic)
 
-Click **Install virtual camera** in the app. This registers a user-mode DirectShow filter for your Windows user only and does not need administrator rights.
+On startup the app automatically registers a user-mode DirectShow filter for your Windows user only (no administrator rights needed). The device is named **Meerkat EOS Virtual Camera**.
 
-The device is named **Meerkat EOS Virtual Camera**.
-
-If OBS was already running, restart OBS after this step.
+If OBS was already running on the first launch, restart OBS after this step. The **Install virtual camera** / **Reinstall virtual camera** buttons remain available if the device is ever missing or if you previously used **Remove user registration**.
 
 ### 3. Verify without the camera (recommended)
 
@@ -122,6 +121,16 @@ If the app says the camera is busy, close EOS Utility / EOS Webcam Utility and t
 4. If you changed the app's output size later, change OBS to match it too.
 
 The virtual-camera protocol is fixed-resolution: the app composes to the selected output and OBS must request the same resolution. A mismatch shows the filter's coloured "resolution mismatch" card.
+
+---
+
+## Updates
+
+Use **Check for updates** in the footer. The app reads the latest release of <https://github.com/Yeti822/meerkat-eos>, compares its version, and only offers an update when the release is newer.
+
+If you accept, it downloads `MeerkatEOS-win-x64.zip` and its SHA-256 file, verifies the hash, extracts the release, closes, replaces the app files, and restarts. The app folder must be writable; no administrator rights are used. OBS can normally stay open. If an update includes a changed virtual-camera filter and OBS is using the old one, the app tells you to close OBS and click the button again.
+
+The updater is included from version 1.3.0 onward. If a download or check fails, the app shows the error and remains usable; the release can still be downloaded manually from the Releases page.
 
 ---
 
@@ -159,7 +168,8 @@ The virtual camera is the 64-bit DirectShow source filter from **UnityCapture** 
 - It exposes the supported capture modes, including 1280×720, 1920×1080, 2560×1440 and 3840×2160, up to 30 fps in this app.
 - Because it is registered in `HKCU`, it is visible to applications running as the same Windows user. Use a 64-bit capture application such as 64-bit OBS.
 - The app holds the camera directly, not EOS Utility or EOS Webcam Utility.
-- To remove the registration: open the **Output** tab and click **Remove user registration**.
+- To remove the registration: open the **Output** tab and click **Remove user registration**. That suppresses automatic startup registration until you use **Install virtual camera** / **Reinstall virtual camera** again.
+- On every startup the app checks that the registration points at the current app copy and repairs it automatically if it is missing or stale.
 
 If the capture app does not show the device after installation, restart the capture app. If it still does not appear, check that the app reports it as installed in the Virtual Camera status row. If an older UnityCapture installation already exists as “Unity Video Capture”, use **Reinstall virtual camera** on the Output tab to register it under this app's name.
 
@@ -335,7 +345,7 @@ Hardware validation was performed on a physical **Canon EOS 70D** (firmware 1.1.
 - Manual focus drive Near/Far commands were accepted with the lens AF/MF switch in MF. With the switch in AF, AF On was triggered and released; the camera then accepted exposure changes, confirming it was no longer AF-busy.
 - AF operation values are read-only in EDSDK; live-view AF area changes were accepted.
 - The app's per-user virtual camera appeared to FFmpeg and to **OBS Studio 33.0.3** as **Meerkat EOS Virtual Camera**. A final OBS recording after the rename was 1920×1080 at 30 fps (H.264, 120 frames over 4 seconds). FFmpeg also captured the real camera through the virtual camera at 1920×1080/30.
-- 25 automated tests pass, covering value mapping, 1080p composition, UnityCapture's vertical-flip requirement, JPEG decoding, the test source and the virtual-camera shared-memory handshake.
+- 35 automated tests pass, covering value mapping, 1080p composition, UnityCapture's vertical-flip requirement, JPEG decoding, the test source, release-version comparison and the virtual-camera shared-memory handshake.
 - The test-pattern virtual-camera path was also captured through FFmpeg, and the UI was checked with an off-screen WPF render.
 
 Things still caveated or untested:

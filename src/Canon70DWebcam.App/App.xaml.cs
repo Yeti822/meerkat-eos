@@ -19,6 +19,18 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        base.OnStartup(e);
+
+        // The updater runs from an extracted new version and performs the file swap before
+        // the normal single-instance check/window startup.
+        if (AppUpdateInstaller.TryHandleApplyUpdate(e.Args))
+        {
+            Shutdown();
+            return;
+        }
+
+        AppUpdateInstaller.ScheduleCleanupFromCommandLine(e.Args);
+
         _instanceMutex = new Mutex(true, "MeerkatEOS.SingleInstance", out bool createdNew);
         _ownsInstanceMutex = createdNew;
 
@@ -32,8 +44,6 @@ public partial class App : Application
             Shutdown();
             return;
         }
-
-        base.OnStartup(e);
 
         var window = new MainWindow();
         MainWindow = window;

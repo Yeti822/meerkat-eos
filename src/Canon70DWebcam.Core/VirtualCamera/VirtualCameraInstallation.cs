@@ -40,6 +40,42 @@ public static class VirtualCameraInstallation
     }
 
     /// <summary>
+    /// True when the registered 64-bit device points at this exact app copy and uses the
+    /// expected friendly name. A registration left behind by a moved/deleted app copy is
+    /// deliberately treated as stale so the app can repair it on startup.
+    /// </summary>
+    public static bool IsRegisteredForCurrentInstall(
+        string filterDllPath,
+        string friendlyName = RecommendedFriendlyName)
+    {
+        if (string.IsNullOrWhiteSpace(filterDllPath))
+        {
+            return false;
+        }
+
+        VirtualCameraStatus status = GetStatus();
+        if (!status.IsInstalled ||
+            string.IsNullOrWhiteSpace(status.InstalledDllPath) ||
+            string.IsNullOrWhiteSpace(status.FriendlyName))
+        {
+            return false;
+        }
+
+        try
+        {
+            return string.Equals(
+                       Path.GetFullPath(status.InstalledDllPath),
+                       Path.GetFullPath(filterDllPath),
+                       StringComparison.OrdinalIgnoreCase) &&
+                   string.Equals(status.FriendlyName, friendlyName, StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Registers the 64-bit DirectShow filter for the current Windows user (HKCU), which
     /// requires no administrator rights and is what the app's Install button uses.
     /// Returns an error message, or null on success.

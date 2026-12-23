@@ -21,6 +21,12 @@ internal sealed class AppSettings
 
     public ScalingMode OutputScaling { get; set; } = ScalingMode.Fit;
 
+    /// <summary>
+    /// Set when the user explicitly removes the per-user virtual-camera registration. Startup
+    /// auto-registration then leaves it alone until the user installs/reinstalls it manually.
+    /// </summary>
+    public bool VirtualCameraAutoRegistrationDisabled { get; set; }
+
     public static AppSettings Load()
     {
         try

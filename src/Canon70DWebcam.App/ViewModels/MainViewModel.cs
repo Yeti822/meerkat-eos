@@ -550,6 +550,41 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Registers the per-user virtual camera when it is missing or still points at an old
+    /// copy of the app. Respects an explicit Remove user registration action.
+    /// </summary>
+    public async Task EnsureVirtualCameraRegisteredAsync()
+    {
+        if (_disposed || _isInstallingVirtualCamera)
+        {
+            return;
+        }
+
+        string dllPath = Path.Combine(
+            AppContext.BaseDirectory,
+            "VirtualCamera",
+            "UnityCaptureFilter64.dll");
+
+        if (VirtualCameraInstallation.IsRegisteredForCurrentInstall(dllPath))
+        {
+            return;
+        }
+
+        if (_settings.VirtualCameraAutoRegistrationDisabled)
+        {
+            AppLog.Write(
+                "VirtualCamera",
+                "Automatic registration skipped because the user removed the per-user virtual camera.");
+            return;
+        }
+
+        AppLog.Write(
+            "VirtualCamera",
+            $"No current per-user virtual-camera registration found for {dllPath}; registering automatically.");
+        await InstallVirtualCameraAsync();
+    }
+
     public Task<VirtualCameraInstallResult> InstallVirtualCameraAsync()
     {
         if (_disposed || _isInstallingVirtualCamera)
@@ -575,6 +610,12 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
             if (error is null && _virtualCameraStatus.IsInstalled)
             {
+                if (_settings.VirtualCameraAutoRegistrationDisabled)
+                {
+                    _settings.VirtualCameraAutoRegistrationDisabled = false;
+                    _settings.Save();
+                }
+
                 AppLog.Write("VirtualCamera", $"Registered virtual camera for current user. Device={_virtualCameraStatus.FriendlyName}; DLL={dllPath}.");
                 SetStatus(
                     "Virtual camera installed for this user. Restart OBS if it was already open, then select it as a Video Capture Device.",
@@ -616,6 +657,14 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
 
         VirtualCameraInstallation.UninstallForCurrentUser();
+
+        // A deliberate removal should not be undone by the next startup's auto-registration.
+        if (!_settings.VirtualCameraAutoRegistrationDisabled)
+        {
+            _settings.VirtualCameraAutoRegistrationDisabled = true;
+            _settings.Save();
+        }
+
         RefreshVirtualCameraStatus();
 
         if (!_virtualCameraStatus.IsInstalled)
@@ -1343,6 +1392,16 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _previewVersion = -1;
         _previewBuffer = Array.Empty<byte>();
         SetHasPreview(false);
+    }
+
+    public void SetStatusMessage(string message, StatusSeverity severity = StatusSeverity.Info)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        SetStatus(message, severity);
     }
 
     private void SetStatus(string message, StatusSeverity severity)

@@ -11,4 +11,6 @@ internal static class AppPaths
     public static string SettingsFile { get; } = Path.Combine(Root, "settings.json");
 
     public static string LogsDirectory { get; } = Path.Combine(Root, "logs");
+
+    public static string UpdateDirectory { get; } = Path.Combine(Root, "updates");
 }
