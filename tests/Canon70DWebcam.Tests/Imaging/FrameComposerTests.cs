@@ -37,12 +37,16 @@ public class FrameComposerTests
         };
 
         VideoFrame source = MakeFrame(2, 2, (x, y) => colors[y * 2 + x]);
-        var composer = new FrameComposer();
+        var composer = new FrameComposer(targetWidth: 2, targetHeight: 2);
 
         ComposedFrame composed = composer.Compose(source, includeRgba: true);
 
-        // Preview: top-left is A, in BGRA order, using the source buffer without copying.
-        Assert.Same(source.Pixels, composed.Bgra);
+        Assert.Equal(2, composed.Width);
+        Assert.Equal(2, composed.Height);
+        Assert.Equal(2, composed.SourceWidth);
+        Assert.Equal(2, composed.SourceHeight);
+
+        // Preview: top-left is A, in BGRA order.
         Assert.Equal(10, composed.Bgra[0]);
         Assert.Equal(20, composed.Bgra[1]);
         Assert.Equal(30, composed.Bgra[2]);
@@ -67,36 +71,86 @@ public class FrameComposerTests
     }
 
     [Fact]
-    public void Compose_KeepsTheCameraFrameAtItsNativeSize()
+    public void DefaultOutput_Is960x720ForOBS()
     {
-        VideoFrame source = MakeFrame(7, 5, (_, _) => (10, 20, 30));
-        var composer = new FrameComposer();
+        Assert.Equal(960, FrameComposer.DefaultOutputWidth);
+        Assert.Equal(720, FrameComposer.DefaultOutputHeight);
+    }
+
+    [Fact]
+    public void Compose_CentresAFrameAtOneToOneWithBlackBars()
+    {
+        // Simulates a 960x640 (3:2) 70D frame in a 960x720 (4:3) output: the content keeps
+        // its size and is centred, with black rows above and below.
+        VideoFrame source = MakeFrame(8, 6, (x, y) => ((byte)(y + 1), (byte)(x + 10), 200));
+        var composer = new FrameComposer(targetWidth: 8, targetHeight: 8);
 
         ComposedFrame composed = composer.Compose(source, includeRgba: true);
 
-        Assert.Equal(7, composed.Width);
-        Assert.Equal(5, composed.Height);
-        Assert.Same(source.Pixels, composed.Bgra);
-        Assert.NotNull(composed.Rgba);
-        Assert.Equal(7 * 5 * 4, composed.Rgba!.Length);
+        Assert.Equal(8, composed.Width);
+        Assert.Equal(8, composed.Height);
+
+        AssertBlack(composed.Bgra, 8, 0, 0);
+        AssertBlack(composed.Bgra, 8, 7, 0);
+        AssertBlack(composed.Bgra, 8, 0, 7);
+        AssertBlack(composed.Bgra, 8, 7, 7);
+
+        // Content row 0 is at output row 1; content row 5 is at output row 6.
+        AssertPixel(composed.Bgra, 8, 0, 1, 1, 10, 200);
+        AssertPixel(composed.Bgra, 8, 7, 1, 1, 17, 200);
+        AssertPixel(composed.Bgra, 8, 0, 6, 6, 10, 200);
+        AssertPixel(composed.Bgra, 8, 7, 6, 6, 17, 200);
+    }
+
+    [Fact]
+    public void Compose_DoesNotUpscaleASmallerFrame()
+    {
+        VideoFrame source = MakeFrame(4, 2, (_, _) => (10, 20, 30));
+        var composer = new FrameComposer(targetWidth: 8, targetHeight: 8);
+
+        ComposedFrame composed = composer.Compose(source, includeRgba: false);
+
+        // The 4x2 frame stays 4x2 at (2,3) in the 8x8 target.
+        AssertPixel(composed.Bgra, 8, 2, 3, 10, 20, 30);
+        AssertPixel(composed.Bgra, 8, 5, 3, 10, 20, 30);
+        AssertPixel(composed.Bgra, 8, 2, 4, 10, 20, 30);
+        AssertPixel(composed.Bgra, 8, 5, 4, 10, 20, 30);
+
+        AssertBlack(composed.Bgra, 8, 1, 3);
+        AssertBlack(composed.Bgra, 8, 6, 3);
+        AssertBlack(composed.Bgra, 8, 2, 2);
+        AssertBlack(composed.Bgra, 8, 2, 5);
+    }
+
+    [Fact]
+    public void Compose_DownscalesOnlyWhenTheFrameIsLargerThanTheOutput()
+    {
+        VideoFrame source = MakeFrame(16, 9, (_, _) => (200, 100, 50));
+        var composer = new FrameComposer(targetWidth: 8, targetHeight: 8);
+
+        ComposedFrame composed = composer.Compose(source, includeRgba: false);
+
+        Assert.Equal(8, composed.Width);
+        Assert.Equal(8, composed.Height);
+        AssertPixel(composed.Bgra, 8, 4, 4, 200, 100, 50, tolerance: 35);
     }
 
     [Fact]
     public void Compose_OmitsRgbaWhenTheVirtualCameraIsNotOpen()
     {
         VideoFrame source = MakeFrame(4, 2, (_, _) => (1, 2, 3));
-        var composer = new FrameComposer();
+        var composer = new FrameComposer(targetWidth: 8, targetHeight: 8);
 
         ComposedFrame composed = composer.Compose(source, includeRgba: false);
 
         Assert.Null(composed.Rgba);
-        Assert.Same(source.Pixels, composed.Bgra);
+        Assert.Equal(8 * 8 * 4, composed.Bgra.Length);
     }
 
     [Fact]
-    public void Compose_ReusesItsRgbaBufferBetweenFrames()
+    public void Compose_ReusesItsOwnedBuffersBetweenFrames()
     {
-        var composer = new FrameComposer();
+        var composer = new FrameComposer(targetWidth: 8, targetHeight: 8);
         VideoFrame first = MakeFrame(4, 2, (_, _) => (1, 2, 3));
         VideoFrame second = MakeFrame(4, 2, (_, _) => (4, 5, 6));
 
@@ -106,5 +160,32 @@ public class FrameComposerTests
         Assert.NotNull(firstComposed.Rgba);
         Assert.NotNull(secondComposed.Rgba);
         Assert.Same(firstComposed.Rgba, secondComposed.Rgba);
+        Assert.Same(firstComposed.Bgra, secondComposed.Bgra);
+    }
+
+    private static void AssertPixel(
+        byte[] bgra,
+        int width,
+        int x,
+        int y,
+        byte blue,
+        byte green,
+        byte red,
+        int tolerance = 0)
+    {
+        int offset = (y * width + x) * 4;
+        Assert.InRange(bgra[offset], blue - tolerance, blue + tolerance);
+        Assert.InRange(bgra[offset + 1], green - tolerance, green + tolerance);
+        Assert.InRange(bgra[offset + 2], red - tolerance, red + tolerance);
+        Assert.Equal(255, bgra[offset + 3]);
+    }
+
+    private static void AssertBlack(byte[] bgra, int width, int x, int y)
+    {
+        int offset = (y * width + x) * 4;
+        Assert.Equal(0, bgra[offset]);
+        Assert.Equal(0, bgra[offset + 1]);
+        Assert.Equal(0, bgra[offset + 2]);
+        Assert.Equal(255, bgra[offset + 3]);
     }
 }

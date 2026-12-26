@@ -46,9 +46,11 @@ DEFINE_GUID(CLSID_UnityCaptureProperties, 0x5c2cd55c, 0x92ad, 0x4999, 0x86, 0x66
 
 //List of resolutions offered by this filter
 //If you add a higher resolution, make sure to update MAX_SHARED_IMAGE_SIZE
+//Meerkat EOS: the first entry is the filter's Device Default. 960x720 is the
+//app's fixed OBS output; 1920x1080 remains available later in the list.
 static struct { int width, height; } _media[] =
 {
-	{ 1920, 1080 }, //16:9
+	{  960,  720 }, //4:3 (default)
 	{ 1280,  720 }, //16:9
 	{  960,  540 }, //16:9
 	{  640,  360 }, //16:9
@@ -57,7 +59,7 @@ static struct { int width, height; } _media[] =
 	{ 2560, 1440 }, //16:9
 	{ 3840, 2160 }, //16:9
 	{ 1440, 1080 }, //4:3
-	{  960,  720 }, //4:3
+	{ 1920, 1080 }, //16:9
 	{  640,  480 }, //4:3
 	{  480,  360 }, //4:3
 	{  320,  240 }, //4:3

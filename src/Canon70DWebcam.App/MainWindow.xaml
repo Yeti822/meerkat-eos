@@ -596,17 +596,17 @@
                                             Padding="12"
                                             Margin="0,0,0,12">
                                         <StackPanel>
-                                            <TextBlock Text="NATIVE CAMERA OUTPUT"
+                                            <TextBlock Text="OBS OUTPUT"
                                                        Style="{StaticResource SectionLabel}" />
                                             <TextBlock Text="{Binding OutputInfoText}"
                                                        FontSize="13"
                                                        FontWeight="SemiBold"
                                                        Margin="0,4,0,0"
                                                        TextWrapping="Wrap" />
-                                            <TextBlock Text="OBS CUSTOM RESOLUTION"
+                                            <TextBlock Text="OBS RESOLUTION"
                                                        Style="{StaticResource SectionLabel}"
                                                        Margin="0,10,0,0" />
-                                            <TextBlock Text="{Binding NativeResolutionLabel}"
+                                            <TextBlock Text="{Binding ObsResolutionLabel}"
                                                        FontSize="13"
                                                        FontWeight="SemiBold"
                                                        Margin="0,4,0,0" />
@@ -616,9 +616,8 @@
                                                     FontSize="11.5"
                                                     HorizontalAlignment="Left"
                                                     Click="CopyObsResolutionButton_Click"
-                                                    IsEnabled="{Binding HasNativeResolution}"
                                                     AutomationProperties.Name="Copy OBS resolution"
-                                                    ToolTip="Copies the native size (for example 960x640) for OBS's Custom resolution field."
+                                                    ToolTip="Copies 960x720 for OBS's Custom resolution field."
                                                     Margin="0,6,0,0" />
                                         </StackPanel>
                                     </Border>
@@ -627,7 +626,7 @@
                                                Style="{StaticResource Caption}"
                                                Foreground="{StaticResource TextBrush}"
                                                Margin="0,0,0,8" />
-                                    <TextBlock Text="Meerkat EOS does not scale, crop or letterbox the camera frame. It passes the camera's native size straight to the virtual camera; OBS handles the canvas size and fitting on the GPU."
+                                    <TextBlock Text="Meerkat EOS always sends 960×720 to OBS. The 70D's 960×640 frame is centred 1:1 with 40px black bars top and bottom, without stretching or upscaling; the test pattern is downscaled to fit. OBS handles the canvas size."
                                                Style="{StaticResource Caption}"
                                                Margin="0,0,0,8" />
                                     <TextBlock Text="The EOS 70D's USB live view runs at up to about 30 fps. A 60 fps OBS output would repeat camera frames."

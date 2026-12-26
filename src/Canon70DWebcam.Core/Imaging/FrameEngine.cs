@@ -35,6 +35,8 @@ public sealed class FrameEngine : IAsyncDisposable
             AllowSynchronousContinuations = false,
         });
 
+    private static readonly long PreviewCopyIntervalTicks = Stopwatch.Frequency / 20;
+
     private readonly CancellationTokenSource _cancellation = new();
     private readonly object _statsGate = new();
     private readonly object _previewGate = new();
@@ -62,6 +64,7 @@ public sealed class FrameEngine : IAsyncDisposable
     private int _previewWidth;
     private int _previewHeight;
     private long _previewVersion;
+    private long _nextPreviewCopyTicks;
 
     private string? _lastError;
     private string? _lastReportedError;
@@ -246,14 +249,30 @@ public sealed class FrameEngine : IAsyncDisposable
 
     private void PublishPreview(ComposedFrame composed)
     {
+        // The composer reuses its BGRA buffer, so the preview needs its own copy. Copy at
+        // 20 fps (the UI's preview rate) rather than at the camera's full frame rate; the
+        // virtual-camera stream is not affected.
+        long now = Stopwatch.GetTimestamp();
+        if (now < _nextPreviewCopyTicks)
+        {
+            return;
+        }
+
+        _nextPreviewCopyTicks = now + PreviewCopyIntervalTicks;
+
         lock (_previewGate)
         {
-            // The camera frame's BGRA array is immutable after decode. Publish it by
-            // reference instead of copying the whole frame every time; the UI copies only
-            // when it actually renders a preview update.
-            _preview = composed.Bgra;
-            _previewWidth = composed.Width;
-            _previewHeight = composed.Height;
+            int length = checked(composed.Width * composed.Height * 4);
+            if (_previewWidth != composed.Width ||
+                _previewHeight != composed.Height ||
+                _preview.Length != length)
+            {
+                _preview = new byte[length];
+                _previewWidth = composed.Width;
+                _previewHeight = composed.Height;
+            }
+
+            Buffer.BlockCopy(composed.Bgra, 0, _preview, 0, length);
             _previewVersion++;
         }
     }

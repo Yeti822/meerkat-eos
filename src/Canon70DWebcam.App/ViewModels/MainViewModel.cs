@@ -45,8 +45,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private bool _hasPreview;
 
     private SourceOption _selectedSource;
-    private int _nativeWidth;
-    private int _nativeHeight;
     private long _nextPreviewUpdate;
 
     private EdsdkStatus _sdkStatus;
@@ -68,7 +66,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private string _placeholderSubtitle = string.Empty;
 
     private string _liveSourceChipText = "No frames";
-    private string _liveOutputChipText = "OUT native";
+    private string _liveOutputChipText = "OUT 960×720";
     private string _liveFpsChipText = "0.0 fps";
     private string _outputInfoText = string.Empty;
     private Brush _captureDotBrush = MutedBrush;
@@ -247,13 +245,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     public string OutputInfoText => _outputInfoText;
 
-    public string NativeResolutionLabel =>
-        _nativeWidth > 0 ? $"{_nativeWidth}×{_nativeHeight}" : "the camera's native resolution";
+    public string ObsResolutionLabel =>
+        $"{FrameComposer.DefaultOutputWidth}×{FrameComposer.DefaultOutputHeight}";
 
-    public string NativeOBSResolution =>
-        _nativeWidth > 0 ? $"{_nativeWidth}x{_nativeHeight}" : string.Empty;
-
-    public bool HasNativeResolution => _nativeWidth > 0;
+    public string ObsResolution =>
+        $"{FrameComposer.DefaultOutputWidth}x{FrameComposer.DefaultOutputHeight}";
 
     public Brush CaptureDotBrush => _captureDotBrush;
 
@@ -267,9 +263,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _virtualCameraStatus.FriendlyName ?? VirtualCameraInstallation.RecommendedFriendlyName;
 
     public string VirtualCameraObsHint =>
-        _nativeWidth > 0
-            ? $"In OBS: add a Video Capture Device, select “{VirtualCameraDeviceName}”, set Resolution/FPS Type to Custom, Resolution to {NativeResolutionLabel}, and FPS to 30. If the image is not full-frame, set the source transform to Fit to Screen. OBS scales it to your canvas."
-            : $"In OBS: add a Video Capture Device, select “{VirtualCameraDeviceName}”, set Resolution/FPS Type to Custom, enter the native frame size shown in Meerkat EOS, and use 30 FPS. If the image is not full-frame, set the source transform to Fit to Screen. OBS scales it to your canvas.";
+        $"In OBS: add a Video Capture Device and select “{VirtualCameraDeviceName}”. The filter's default mode is now 960×720; use Resolution/FPS Type “Device Default” (or Custom {ObsResolution}), FPS 30, and set the source transform to Fit to Screen.";
 
     public bool IsVirtualCameraInstalled => _virtualCameraStatus.IsInstalled;
 
@@ -1479,8 +1473,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private void TryUpdatePreview(FrameEngine engine, ICameraSession session)
     {
         EngineStats stats = engine.GetStats();
-        int width = stats.SourceWidth;
-        int height = stats.SourceHeight;
+        int width = stats.OutputWidth;
+        int height = stats.OutputHeight;
         if (width <= 0 || height <= 0)
         {
             return;
@@ -1512,7 +1506,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             AppLog.Write(
                 "Video",
-                $"Live frames: {stats.SourceWidth}x{stats.SourceHeight}; native, no scaling; mock={session.IsMock}.");
+                $"Live frames: {stats.SourceWidth}x{stats.SourceHeight} -> {stats.OutputWidth}x{stats.OutputHeight}; fitted, no upscaling; mock={session.IsMock}.");
             _loggedPreviewResolution = true;
         }
 
@@ -1530,21 +1524,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             ? $"{prefix} {stats.SourceWidth}×{stats.SourceHeight}"
             : "No frames";
         string outputChip = stats.OutputWidth > 0
-            ? $"OUT {stats.OutputWidth}×{stats.OutputHeight} · native"
-            : "OUT native";
+            ? $"OUT {stats.OutputWidth}×{stats.OutputHeight} · fitted"
+            : "OUT 960×720";
         string fpsChip = $"{stats.OutputFps:0.0} fps";
-
-        int nativeWidth = stats.SourceWidth;
-        int nativeHeight = stats.SourceHeight;
-        if (_nativeWidth != nativeWidth || _nativeHeight != nativeHeight)
-        {
-            _nativeWidth = nativeWidth;
-            _nativeHeight = nativeHeight;
-            OnPropertyChanged(nameof(NativeResolutionLabel));
-            OnPropertyChanged(nameof(NativeOBSResolution));
-            OnPropertyChanged(nameof(HasNativeResolution));
-            OnPropertyChanged(nameof(VirtualCameraObsHint));
-        }
 
         SetField(ref _liveSourceChipText, sourceChip, nameof(LiveSourceChipText));
         SetField(ref _liveOutputChipText, outputChip, nameof(LiveOutputChipText));
@@ -1555,9 +1537,16 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             outputInfo = "Waiting for the first live-view frame…";
         }
+        else if (stats.SourceWidth == stats.OutputWidth && stats.SourceHeight < stats.OutputHeight)
+        {
+            int bars = (stats.OutputHeight - stats.SourceHeight) / 2;
+            outputInfo = $"{prefix} {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} " +
+                         $"(1:1; {bars}px bars top/bottom; no upscaling).";
+        }
         else
         {
-            outputInfo = $"{prefix} {stats.SourceWidth}×{stats.SourceHeight} — native frame, no application scaling.";
+            outputInfo = $"{prefix} {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} " +
+                         "(fitted; no upscaling).";
         }
 
         SetField(ref _outputInfoText, outputInfo, nameof(OutputInfoText));
@@ -1573,7 +1562,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                     "FPS",
                     $"in={stats.InputFps:0.0}; out={stats.OutputFps:0.0}; vcOpen={stats.VirtualCameraOpen}; " +
                     $"send={stats.LastSendResult}; source={stats.SourceWidth}x{stats.SourceHeight}; " +
-                    $"output={stats.OutputWidth}x{stats.OutputHeight}; native=true");
+                    $"output={stats.OutputWidth}x{stats.OutputHeight}; fitted=true");
             }
         }
     }
