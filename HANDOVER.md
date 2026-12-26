@@ -3,11 +3,11 @@
 **Written by:** the previous DeepSeek Harness agent (development PC, Windows user `Yeti8`)  
 **Date:** 2026-12-23; status updated 2026-12-26  
 **For:** the DeepSeek Harness instance now running on the wife's Windows PC (Windows user `laubi`)  
-**Project:** [Meerkat EOS](https://github.com/Yeti822/meerkat-eos) — current release **v1.6.1**, app/release commit `2eea27a`
+**Project:** [Meerkat EOS](https://github.com/Yeti822/meerkat-eos) — current release **v1.7.0**, app/release commit `6f1e658`
 
 The previous agent never had remote access to the wife's PC; it worked from the development PC and the files/screenshots the user sent. This handover transfers the context to a DeepSeek Harness instance that now has direct local access to her machine.
 
-> **Update — 2026-12-26 (Meerkat EOS 1.6.1):** The OBS empty-device-list investigation below is resolved and the user is streaming; the steps that resolved it were not recorded in this session. The user reported that OBS did not like the 1.6.0 native 960×640 output. Version 1.6.1 now composes every frame into a fixed **960×720** output: the 70D's 960×640 picture is centred 1:1 with 40 px black bars top/bottom (no stretch/upscale); the 1024×680 test pattern is downscaled. The bundled UnityCapture filter's Device Default is now 960×720. In OBS use **Resolution/FPS Type: Device Default** (or Custom `960x720`), **FPS 30**, **Fit to Screen**; an existing Custom `960x640`/`1024x680` source must be changed. Close OBS before updating because the filter DLL changes. CPU performance changes and green-card troubleshooting are in the README section "OBS flashes the green..." (https://github.com/Yeti822/meerkat-eos#obs-flashes-the-green-unity-has-stopped-sending-image-data-card). The rest of this handover is retained as historical context for the DirectShow enumeration investigation.
+> **Update — 2026-12-26 (Meerkat EOS 1.7.0):** The OBS empty-device-list investigation below is resolved and the user is streaming; the steps that resolved it were not recorded in this session. Version 1.7.0 adds a selectable output resolution list mirroring all 22 fixed UnityCapture modes (including **960×540**) and **Fit / Stretch / Crop** fitting. The default remains **960×720 + Fit**, and the filter's Device Default remains 960×720. In OBS use **Resolution/FPS Type: Device Default** for 960×720, or **Custom** with the selected resolution for any other size; use **FPS 30** and **Fit to Screen**. Changing the app output does not change OBS, so match the source; the Output tab has **Copy OBS resolution**. CPU performance and green-card troubleshooting are in the README section "OBS flashes the green..." (https://github.com/Yeti822/meerkat-eos#obs-flashes-the-green-unity-has-stopped-sending-image-data-card). The rest of this handover is retained as historical context for the DirectShow enumeration investigation.
 
 > **Historical prompt for the incoming harness:**  
 > Read this entire file, then continue the investigation directly on this PC. The immediate mission is to find out why **OBS Studio 33.0.3's "Video Capture Device" Device list is completely empty** even though Meerkat EOS is installed, running, showing a live Canon EOS 70D feed, and reporting its virtual camera as installed. The user reports the issue remains after the latest v1.5.0 Diagnose & repair path; first verify whether v1.5.0 is actually installed and obtain the 1.5.0 diagnostics report. Start read-only: run the 1.5.0 diagnostics with OBS open, read the report and OBS log, then follow the decision tree below. Do not stop an active stream or edit OBS scenes without asking. Do not ask for passwords or remote credentials.
@@ -164,13 +164,22 @@ These facts come from the app log and screenshots supplied before this handover.
 - Verified on the development PC: 1024×680 test pattern captured through FFmpeg at 1024×680 and through OBS Studio 33.0.3 with a Custom 1024×680 source and 30 fps; the app log reports `native, no scaling`. Installer 1.6.0 silently upgraded the installed dev copy; 33 automated tests pass.
 - The green UnityCapture "sending stopped" fallback still exists; it appears after about one second without a new frame. For CPU/hardware-encoder/game-load guidance, see the README section listed at the top. The current report from the user is green flashing under game CPU load; the 1.6.0 native-output changes are the app-side response.
 
-### Version 1.6.1 — 960×720 default for OBS (current release)
+### Version 1.6.1 — 960×720 default for OBS (superseded by 1.7.0)
 
 - The user reported OBS did not like 960×640. Meerkat EOS now composes every frame into a fixed **960×720** output. The 70D's 960×640 picture is centred 1:1 with 40 px black bars top/bottom; the 1024×680 test pattern is downscaled. Nothing is stretched or upscaled.
 - The bundled UnityCapture 64-bit and 32-bit DLLs were modified so their first/default mode is 960×720 (1920×1080 remains later in the mode list). `vendor/UnityCapture/UnityCaptureFilter.cpp` was reordered to match.
 - Verified on the development PC: FFmpeg captured 960×720; OBS Studio 33.0.3 on **Device Default** logged `resolution: 960x720` and rendered the test pattern; installer 1.6.1 silently upgraded the installed dev copy and its installed filter default is 960×720; 36 automated tests pass.
 - OBS source settings: use **Device Default** (or Custom `960x720`), FPS 30, Fit to Screen. Existing sources set to Custom `960x640`/`1024x680` must be changed. Close OBS before installing/updating because the filter DLL changes.
 - 70D performance: the 960×640→960×720 path is a 1:1 row copy (no GDI+ scaling); only the 1024×680 test pattern uses the downscale path. The app preview updates at 20 fps.
+
+### Version 1.7.0 — selectable output resolutions and Fit/Stretch/Crop (current release)
+
+- The Output tab now offers all 22 fixed UnityCapture modes plus the custom filter slot: 960×720 (default), 960×540, 1280×720, 1920×1080, 2560×1440, 3840×2160, 640×360, 480×270, 256×144, 1440×1080, 1920×1440, 2880×2160, 640×480, 480×360, 320×240, 192×144, 1280×800, 1680×1050, 1920×1200, 2560×1600, 2880×1800 and 1440×900.
+- Fitting modes: **Fit** (bars), **Stretch** (fill, changes aspect) and **Crop** (fill, cuts edges).
+- Default remains 960×720 + Fit; filter Device Default remains 960×720. The selected output and mode persist as `ObsOutputWidth`, `ObsOutputHeight`, `ObsOutputScaling`; old 1.5.0 output fields are deliberately ignored.
+- OBS must match the selected output: Device Default only for 960×720; otherwise Custom with the selected resolution. The Output tab shows the selected resolution and Copy OBS resolution. Changing the app output does not change OBS.
+- Verified on the development PC: UI selection of 960×540 Crop and 1280×720 Stretch updated the engine/log/settings; FFmpeg captured 960×540, 1280×720 and 3840×2160; OBS 33.0.3 with Custom 960×540 rendered; filter Device Default remains 960×720; installer 1.7.0 silently upgraded the installed dev copy; 38 automated tests pass.
+- CPU: the default 960×640→960×720 Fit path remains a fast 1:1 copy; 960×540 Crop is also a fast 1:1 crop. Other modes/sizes use GDI+ scaling and are more CPU-heavy; let OBS scale if possible.
 
 ### Other things already ruled out or changed
 
@@ -301,13 +310,13 @@ Useful key IDs:
 
 - **Repo:** <https://github.com/Yeti822/meerkat-eos> (public).
 - **Original development checkout:** `C:\Users\Yeti8\Documents\deepseek-harness\Naughty workspace\canon70d-webcam` (development PC, user `Yeti8`).
-- **App/release commit:** `2eea27a` (Make 960x720 the default OBS output); the release tag `v1.6.1` points at this commit.
-- **Current version:** **1.6.1**.
-- **Latest release:** <https://github.com/Yeti822/meerkat-eos/releases/tag/v1.6.1>.
+- **App/release commit:** `6f1e658` (Add selectable output resolutions and Fit/Stretch/Crop); the release tag `v1.7.0` points at this commit.
+- **Current version:** **1.7.0**.
+- **Latest release:** <https://github.com/Yeti822/meerkat-eos/releases/tag/v1.7.0>.
 - **Installer (per-user, no admin):** [MeerkatEOS-Setup.exe](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-Setup.exe).
-  - SHA-256: `4BF6F972F1DC47DA8032F421E3A68366594E3ECBB35B8B33F48F6C99D0D58915`
+  - SHA-256: `668CD7BF8985990CC60D129C2C7C8906C4909FBFEC5ED54C35F442D0B0AE7F95`
 - **Portable ZIP (also the in-app updater asset):** `MeerkatEOS-win-x64.zip`.
-  - SHA-256: `A5A25A0B9F81C0F71D42F4D963AA2226AF36F5BF0508C7B865FA225C743CDBBB`
+  - SHA-256: `5C39319B1D9811B6CF5AEC991F7DCE42DBE2CEDD0D2EAF23979BD3A04FB95E89`
 - Installer SHA file: `MeerkatEOS-Setup.exe.sha256`.
 - The app's in-app **Check for updates** reads GitHub Releases, downloads `MeerkatEOS-win-x64.zip` + its `.sha256`, verifies SHA-256, closes, swaps files, and restarts.
 - The installer is **per-user** and requires no admin; installs to
@@ -319,7 +328,7 @@ Useful key IDs:
 - SDK: bundled Canon EDSDK 13.11.0 x64 under `EDSDK\`.
 - Virtual camera: 64-bit UnityCapture DirectShow filter, MIT-licensed, registered per Windows user in HKCU.
 - No kernel driver, service, or scheduled task.
-- The camera is a physical **Canon EOS 70D**, firmware 1.1.3, EF-S 18-135mm f/3.5-5.6 IS STM. Its native USB live view is 960×640 and runs at ~30 fps. Since 1.6.1 the app centres that frame 1:1 in a fixed 960×720 output (40 px bars top/bottom); OBS handles canvas scaling.
+- The camera is a physical **Canon EOS 70D**, firmware 1.1.3, EF-S 18-135mm f/3.5-5.6 IS STM. Its native USB live view is 960×640 and runs at ~30 fps. Since 1.7.0 the output size and Fit/Stretch/Crop mode are selectable; the default remains 960×720 Fit (40 px bars top/bottom), and OBS handles canvas scaling.
 
 ---
 
@@ -459,4 +468,4 @@ The diagnostics CLI modes bypass the single-instance mutex, so a report can be t
 8. Send the support bundle (or its report + OBS.log) to the previous agent/user if code changes are needed.
 9. Do not give up after repeating the same Repair; the key missing data is the 1.5.0 report from her machine.
 
-**Current status from the previous agent:** all app/installer/updater/diagnostics work is complete and released as v1.6.1 (fixed 960×720 OBS output; filter Device Default 960×720). The earlier OBS/Windows DirectShow empty-device-list problem is historical; the user is streaming. The current performance symptom is green UnityCapture frames under game CPU load, addressed by the 1.6.0/1.6.1 output/CPU changes and the hardware-encoder/game-load guidance in the README.
+**Current status from the previous agent:** all app/installer/updater/diagnostics work is complete and released as v1.7.0 (selectable 22-mode output; Fit/Stretch/Crop; default 960×720 + Fit; filter Device Default 960×720). The earlier OBS/Windows DirectShow empty-device-list problem is historical; the user is streaming. The current performance symptom is green UnityCapture frames under game CPU load, addressed by the output/CPU changes and the hardware-encoder/game-load guidance in the README.
