@@ -1,20 +1,22 @@
-# HANDOVER — Meerkat EOS / OBS empty DirectShow device list
+# HANDOVER — Meerkat EOS (originally: OBS empty DirectShow device list)
 
 **Written by:** the previous DeepSeek Harness agent (development PC, Windows user `Yeti8`)  
-**Date:** 2026-12-23  
+**Date:** 2026-12-23; status updated 2026-12-26  
 **For:** the DeepSeek Harness instance now running on the wife's Windows PC (Windows user `laubi`)  
-**Project:** [Meerkat EOS](https://github.com/Yeti822/meerkat-eos) — current release **v1.5.0**, commit `171e156`
+**Project:** [Meerkat EOS](https://github.com/Yeti822/meerkat-eos) — current release **v1.6.0**, app/release commit `d9f9e02`
 
 The previous agent never had remote access to the wife's PC; it worked from the development PC and the files/screenshots the user sent. This handover transfers the context to a DeepSeek Harness instance that now has direct local access to her machine.
 
-> **Prompt for the incoming harness:**  
+> **Update — 2026-12-26 (Meerkat EOS 1.6.0):** The OBS empty-device-list investigation below is resolved and the user is streaming; the steps that resolved it were not recorded in this session. The current reported symptom is green UnityCapture "Unity has stopped sending image data" flashes under CPU load while gaming. Meerkat EOS 1.6.0 now sends the camera's native live-view frame (70D 960×640; test pattern 1024×680) with no app-side upscaling. In OBS set Resolution/FPS Type to **Custom**, Resolution to the exact native size shown in the app, FPS to **30**, and the source transform to **Fit to Screen**. CPU performance changes and green-card troubleshooting are in the README section "OBS flashes the green..." (https://github.com/Yeti822/meerkat-eos#obs-flashes-the-green-unity-has-stopped-sending-image-data-card). The rest of this handover is retained as historical context for the DirectShow enumeration investigation.
+
+> **Historical prompt for the incoming harness:**  
 > Read this entire file, then continue the investigation directly on this PC. The immediate mission is to find out why **OBS Studio 33.0.3's "Video Capture Device" Device list is completely empty** even though Meerkat EOS is installed, running, showing a live Canon EOS 70D feed, and reporting its virtual camera as installed. The user reports the issue remains after the latest v1.5.0 Diagnose & repair path; first verify whether v1.5.0 is actually installed and obtain the 1.5.0 diagnostics report. Start read-only: run the 1.5.0 diagnostics with OBS open, read the report and OBS log, then follow the decision tree below. Do not stop an active stream or edit OBS scenes without asking. Do not ask for passwords or remote credentials.
 
 ---
 
-## 1. Current mission
+## 1. Historical mission — OBS empty device list (resolved)
 
-**Primary unresolved symptom (latest verified):**
+**Historical reported symptom:**
 
 - OBS Studio **33.0.3** is running.
 - OBS **Sources** contains a `Video Capture Device` source and an older custom source named `Canon 70D`.
@@ -140,7 +142,7 @@ These facts come from the app log and screenshots supplied before this handover.
 - Her app log confirms the installer ran and registered the installed path.
 - OBS still showed no Meerkat.
 
-### Version 1.5.0 — Diagnose & repair tool (current release)
+### Version 1.5.0 — Diagnose & repair tool (superseded by 1.6.0)
 
 - Added the diagnostics window, Windows DirectShow COM enumeration, broken-registration detection/cleanup, OBS process/account/version/log probing, camera privacy checks, support bundle export, and CLI switches.
 - Verified on the development PC:
@@ -152,6 +154,15 @@ These facts come from the app log and screenshots supplied before this handover.
   - Repair UI works when no system-wide broken entries are present.
   - 35 automated tests pass.
 - Her user reports **Repair did not fix the issue**. The 1.5.0 report/bundle from her PC is the missing evidence.
+
+### Version 1.6.0 — native camera output and CPU reduction (current release)
+
+- Removed all app-side upscaling, cropping and letterboxing. Meerkat EOS now sends the camera's native live-view frame to UnityCapture: 960×640 on the EOS 70D; 1024×680 for the built-in test pattern.
+- Removed the GDI+ upscaler, the full-frame BGRA preview copy, and the Output size/Fitting controls. The in-app monitoring preview updates at 20 fps; the virtual-camera feed still receives the camera's frames.
+- The Output tab now shows the native size and has a **Copy OBS resolution** button.
+- OBS uses **Resolution/FPS Type: Custom**, the exact native size (for example `960x640`), **FPS 30**, and **Fit to Screen**. Leaving OBS on Device Default at 1920×1080 now produces UnityCapture's blue/pink resolution-mismatch card.
+- Verified on the development PC: 1024×680 test pattern captured through FFmpeg at 1024×680 and through OBS Studio 33.0.3 with a Custom 1024×680 source and 30 fps; the app log reports `native, no scaling`. Installer 1.6.0 silently upgraded the installed dev copy; 33 automated tests pass.
+- The green UnityCapture "sending stopped" fallback still exists; it appears after about one second without a new frame. For CPU/hardware-encoder/game-load guidance, see the README section listed at the top. The current report from the user is green flashing under game CPU load; the 1.6.0 native-output changes are the app-side response.
 
 ### Other things already ruled out or changed
 
@@ -282,13 +293,13 @@ Useful key IDs:
 
 - **Repo:** <https://github.com/Yeti822/meerkat-eos> (public).
 - **Original development checkout:** `C:\Users\Yeti8\Documents\deepseek-harness\Naughty workspace\canon70d-webcam` (development PC, user `Yeti8`).
-- **App/release commit:** `171e156` (Fix deferred diagnostics bundle deadlock); repository main also contains this handover document.
-- **Current version:** **1.5.0**.
-- **Latest release:** <https://github.com/Yeti822/meerkat-eos/releases/tag/v1.5.0>.
+- **App/release commit:** `d9f9e02` (Send native camera frames and remove upscaling); the release tag `v1.6.0` points at this commit.
+- **Current version:** **1.6.0**.
+- **Latest release:** <https://github.com/Yeti822/meerkat-eos/releases/tag/v1.6.0>.
 - **Installer (per-user, no admin):** [MeerkatEOS-Setup.exe](https://github.com/Yeti822/meerkat-eos/releases/latest/download/MeerkatEOS-Setup.exe).
-  - SHA-256: `BDBE392ABC9395840E13A1ACEF86B0FD4E867F896D365336F9C8275A09935D66`
+  - SHA-256: `5DC4CE612550649CBA9690AEE423E670CBA94817133AB54D7301EB9D8AAC660B`
 - **Portable ZIP (also the in-app updater asset):** `MeerkatEOS-win-x64.zip`.
-  - SHA-256: `9D38F52773F0713D937ADE26055D9D0E50A80E509560A72117074D76410D07DA`
+  - SHA-256: `61F446F56D353FD388DC9C450D71E86E3FFFD3E5FF68490BA5686ADDDBCF64B8`
 - Installer SHA file: `MeerkatEOS-Setup.exe.sha256`.
 - The app's in-app **Check for updates** reads GitHub Releases, downloads `MeerkatEOS-win-x64.zip` + its `.sha256`, verifies SHA-256, closes, swaps files, and restarts.
 - The installer is **per-user** and requires no admin; installs to
@@ -300,7 +311,7 @@ Useful key IDs:
 - SDK: bundled Canon EDSDK 13.11.0 x64 under `EDSDK\`.
 - Virtual camera: 64-bit UnityCapture DirectShow filter, MIT-licensed, registered per Windows user in HKCU.
 - No kernel driver, service, or scheduled task.
-- The camera is a physical **Canon EOS 70D**, firmware 1.1.3, EF-S 18-135mm f/3.5-5.6 IS STM. Its native USB live view is 960×640 and the app upscales to 1080p/2K/4K; it runs at ~30 fps.
+- The camera is a physical **Canon EOS 70D**, firmware 1.1.3, EF-S 18-135mm f/3.5-5.6 IS STM. Its native USB live view is 960×640 and runs at ~30 fps. Since 1.6.0 the app passes that frame through natively; OBS handles canvas scaling.
 
 ---
 
@@ -440,4 +451,4 @@ The diagnostics CLI modes bypass the single-instance mutex, so a report can be t
 8. Send the support bundle (or its report + OBS.log) to the previous agent/user if code changes are needed.
 9. Do not give up after repeating the same Repair; the key missing data is the 1.5.0 report from her machine.
 
-**Current status from the previous agent:** all app/installer/updater/diagnostics work is complete and released as v1.5.0. The remaining problem is isolated to OBS/Windows DirectShow enumeration on her PC; the 1.5.0 report was built to provide the missing evidence.
+**Current status from the previous agent:** all app/installer/updater/diagnostics work is complete and released as v1.6.0 (native camera output; no app-side upscaling). The earlier OBS/Windows DirectShow empty-device-list problem is historical; the user is streaming. The current performance symptom is green UnityCapture frames under game CPU load, addressed by the 1.6.0 native-output/CPU changes and the hardware-encoder/game-load guidance in the README.
