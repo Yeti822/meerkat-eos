@@ -56,6 +56,7 @@ public sealed class FrameEngine : IAsyncDisposable
 
     private int _sourceWidth;
     private int _sourceHeight;
+    private OutputSettings _output = OutputSettings.Default;
     private int _outputWidth;
     private int _outputHeight;
     private VirtualCameraSendResult _lastSendResult = VirtualCameraSendResult.NotOpen;
@@ -103,6 +104,30 @@ public sealed class FrameEngine : IAsyncDisposable
         _started = true;
         _session.FrameArrived += OnFrameArrived;
         _processingTask = Task.Run(() => ProcessLoopAsync(_cancellation.Token));
+    }
+
+    public void SetOutputSettings(OutputSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (settings.Width is <= 0 or > 3840 || settings.Height is <= 0 or > 2160)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(settings),
+                $"Output size must be between 1x1 and 3840x2160; got {settings.Width}x{settings.Height}.");
+        }
+
+        lock (_statsGate)
+        {
+            _output = settings;
+        }
+    }
+
+    public OutputSettings GetOutputSettings()
+    {
+        lock (_statsGate)
+        {
+            return _output;
+        }
     }
 
     public EngineStats GetStats()
@@ -225,7 +250,18 @@ public sealed class FrameEngine : IAsyncDisposable
         }
 
         bool virtualCameraOpen = _sender.IsOpen;
-        ComposedFrame composed = _composer.Compose(frame, virtualCameraOpen);
+        OutputSettings output;
+        lock (_statsGate)
+        {
+            output = _output;
+        }
+
+        ComposedFrame composed = _composer.Compose(
+            frame,
+            output.Width,
+            output.Height,
+            output.Mode,
+            virtualCameraOpen);
 
         VirtualCameraSendResult sendResult = VirtualCameraSendResult.NotOpen;
         if (virtualCameraOpen && composed.Rgba is not null)

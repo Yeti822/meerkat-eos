@@ -45,6 +45,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private bool _hasPreview;
 
     private SourceOption _selectedSource;
+    private OutputResolutionOption _selectedOutputResolution;
+    private OutputScalingModeOption _selectedScalingMode;
     private long _nextPreviewUpdate;
 
     private EdsdkStatus _sdkStatus;
@@ -110,6 +112,45 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         ];
         _selectedSource = SourceOptions[0];
 
+        OutputResolutionOptions =
+        [
+            new OutputResolutionOption(960, 720, "960×720 (4:3 — OBS Device Default)"),
+            new OutputResolutionOption(960, 540, "960×540 (16:9)"),
+            new OutputResolutionOption(1280, 720, "1280×720 (16:9)"),
+            new OutputResolutionOption(1920, 1080, "1920×1080 (16:9)"),
+            new OutputResolutionOption(2560, 1440, "2560×1440 (16:9)"),
+            new OutputResolutionOption(3840, 2160, "3840×2160 (16:9)"),
+            new OutputResolutionOption(640, 360, "640×360 (16:9)"),
+            new OutputResolutionOption(480, 270, "480×270 (16:9)"),
+            new OutputResolutionOption(256, 144, "256×144 (16:9)"),
+            new OutputResolutionOption(1440, 1080, "1440×1080 (4:3)"),
+            new OutputResolutionOption(1920, 1440, "1920×1440 (4:3)"),
+            new OutputResolutionOption(2880, 2160, "2880×2160 (4:3)"),
+            new OutputResolutionOption(640, 480, "640×480 (4:3)"),
+            new OutputResolutionOption(480, 360, "480×360 (4:3)"),
+            new OutputResolutionOption(320, 240, "320×240 (4:3)"),
+            new OutputResolutionOption(192, 144, "192×144 (4:3)"),
+            new OutputResolutionOption(1280, 800, "1280×800 (16:10)"),
+            new OutputResolutionOption(1680, 1050, "1680×1050 (16:10)"),
+            new OutputResolutionOption(1920, 1200, "1920×1200 (16:10)"),
+            new OutputResolutionOption(2560, 1600, "2560×1600 (16:10)"),
+            new OutputResolutionOption(2880, 1800, "2880×1800 (16:10)"),
+            new OutputResolutionOption(1440, 900, "1440×900 (16:10)"),
+        ];
+        _selectedOutputResolution = OutputResolutionOptions.FirstOrDefault(
+            o => o.Width == _settings.ObsOutputWidth && o.Height == _settings.ObsOutputHeight)
+            ?? OutputResolutionOptions[0];
+
+        ScalingModeOptions =
+        [
+            new OutputScalingModeOption(OutputScalingMode.Fit, "Fit (letterbox / pillarbox)"),
+            new OutputScalingModeOption(OutputScalingMode.Stretch, "Stretch (fill; changes aspect)"),
+            new OutputScalingModeOption(OutputScalingMode.Crop, "Crop (fill; crops edges)"),
+        ];
+        _selectedScalingMode = ScalingModeOptions.FirstOrDefault(o => o.Mode == _settings.ObsOutputScaling)
+            ?? ScalingModeOptions[0];
+
+        _liveOutputChipText = $"OUT {_selectedOutputResolution.Width}×{_selectedOutputResolution.Height}";
         _sdkStatus = EdsdkRuntime.GetStatus();
         _virtualCameraStatus = VirtualCameraInstallation.GetStatus();
 
@@ -158,6 +199,42 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 OnPropertyChanged(nameof(CanConnect));
                 UpdatePlaceholder();
             }
+        }
+    }
+
+    public IReadOnlyList<OutputResolutionOption> OutputResolutionOptions { get; }
+
+    public OutputResolutionOption SelectedOutputResolution
+    {
+        get => _selectedOutputResolution;
+        set
+        {
+            if (value is null || !SetField(ref _selectedOutputResolution, value))
+            {
+                return;
+            }
+
+            OnPropertyChanged(nameof(ObsResolutionLabel));
+            OnPropertyChanged(nameof(ObsResolution));
+            OnPropertyChanged(nameof(VirtualCameraObsHint));
+            ResetPreview();
+            ApplyOutputSettings(save: true);
+        }
+    }
+
+    public IReadOnlyList<OutputScalingModeOption> ScalingModeOptions { get; }
+
+    public OutputScalingModeOption SelectedScalingMode
+    {
+        get => _selectedScalingMode;
+        set
+        {
+            if (value is null || !SetField(ref _selectedScalingMode, value))
+            {
+                return;
+            }
+
+            ApplyOutputSettings(save: true);
         }
     }
 
@@ -246,10 +323,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public string OutputInfoText => _outputInfoText;
 
     public string ObsResolutionLabel =>
-        $"{FrameComposer.DefaultOutputWidth}×{FrameComposer.DefaultOutputHeight}";
+        $"{_selectedOutputResolution.Width}×{_selectedOutputResolution.Height}";
 
     public string ObsResolution =>
-        $"{FrameComposer.DefaultOutputWidth}x{FrameComposer.DefaultOutputHeight}";
+        $"{_selectedOutputResolution.Width}x{_selectedOutputResolution.Height}";
 
     public Brush CaptureDotBrush => _captureDotBrush;
 
@@ -262,8 +339,19 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public string VirtualCameraDeviceName =>
         _virtualCameraStatus.FriendlyName ?? VirtualCameraInstallation.RecommendedFriendlyName;
 
-    public string VirtualCameraObsHint =>
-        $"In OBS: add a Video Capture Device and select “{VirtualCameraDeviceName}”. The filter's default mode is now 960×720; use Resolution/FPS Type “Device Default” (or Custom {ObsResolution}), FPS 30, and set the source transform to Fit to Screen.";
+    public string VirtualCameraObsHint
+    {
+        get
+        {
+            bool isObsDefault = _selectedOutputResolution.Width == OutputSettings.DefaultWidth &&
+                                _selectedOutputResolution.Height == OutputSettings.DefaultHeight;
+            string resolutionStep = isObsDefault
+                ? "use Resolution/FPS Type “Device Default” (the filter defaults to 960×720) or Custom 960x720"
+                : $"set Resolution/FPS Type to Custom and Resolution to {ObsResolution} (the filter default is only 960×720)";
+
+            return $"In OBS: add a Video Capture Device and select “{VirtualCameraDeviceName}”; {resolutionStep}. Use FPS 30 and set the source transform to Fit to Screen. Changing the output here does not change OBS; match the source resolution.";
+        }
+    }
 
     public bool IsVirtualCameraInstalled => _virtualCameraStatus.IsInstalled;
 
@@ -763,6 +851,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
             engine = new FrameEngine(session);
             engine.ErrorOccurred += OnFrameEngineError;
+            engine.SetOutputSettings(GetOutputSettings());
             _engine = engine;
             engine.Start();
 
@@ -1427,6 +1516,39 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         SetField(ref _virtualCameraButtonText, buttonText, nameof(VirtualCameraButtonText));
     }
 
+    private OutputSettings GetOutputSettings() =>
+        new(
+            _selectedOutputResolution.Width,
+            _selectedOutputResolution.Height,
+            _selectedScalingMode.Mode);
+
+    private string SelectedModeName => _selectedScalingMode.Mode switch
+    {
+        OutputScalingMode.Stretch => "Stretch",
+        OutputScalingMode.Crop => "Crop",
+        _ => "Fit",
+    };
+
+    private void ApplyOutputSettings(bool save)
+    {
+        _engine?.SetOutputSettings(GetOutputSettings());
+        _loggedPreviewResolution = false;
+        SetField(
+            ref _liveOutputChipText,
+            $"OUT {_selectedOutputResolution.Width}×{_selectedOutputResolution.Height} · {SelectedModeName}",
+            nameof(LiveOutputChipText));
+
+        if (!save)
+        {
+            return;
+        }
+
+        _settings.ObsOutputWidth = _selectedOutputResolution.Width;
+        _settings.ObsOutputHeight = _selectedOutputResolution.Height;
+        _settings.ObsOutputScaling = _selectedScalingMode.Mode;
+        _settings.Save();
+    }
+
     private void OnUiTimerTick(object? sender, EventArgs e)
     {
         if (_disposed)
@@ -1506,7 +1628,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             AppLog.Write(
                 "Video",
-                $"Live frames: {stats.SourceWidth}x{stats.SourceHeight} -> {stats.OutputWidth}x{stats.OutputHeight}; fitted, no upscaling; mock={session.IsMock}.");
+                $"Live frames: {stats.SourceWidth}x{stats.SourceHeight} -> {stats.OutputWidth}x{stats.OutputHeight}; " +
+                $"mode={SelectedModeName}; mock={session.IsMock}.");
             _loggedPreviewResolution = true;
         }
 
@@ -1524,8 +1647,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             ? $"{prefix} {stats.SourceWidth}×{stats.SourceHeight}"
             : "No frames";
         string outputChip = stats.OutputWidth > 0
-            ? $"OUT {stats.OutputWidth}×{stats.OutputHeight} · fitted"
-            : "OUT 960×720";
+            ? $"OUT {stats.OutputWidth}×{stats.OutputHeight} · {SelectedModeName}"
+            : $"OUT {_selectedOutputResolution.Width}×{_selectedOutputResolution.Height} · {SelectedModeName}";
         string fpsChip = $"{stats.OutputFps:0.0} fps";
 
         SetField(ref _liveSourceChipText, sourceChip, nameof(LiveSourceChipText));
@@ -1537,16 +1660,15 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             outputInfo = "Waiting for the first live-view frame…";
         }
-        else if (stats.SourceWidth == stats.OutputWidth && stats.SourceHeight < stats.OutputHeight)
-        {
-            int bars = (stats.OutputHeight - stats.SourceHeight) / 2;
-            outputInfo = $"{prefix} {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} " +
-                         $"(1:1; {bars}px bars top/bottom; no upscaling).";
-        }
         else
         {
-            outputInfo = $"{prefix} {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} " +
-                         "(fitted; no upscaling).";
+            string modeNote = _selectedScalingMode.Mode switch
+            {
+                OutputScalingMode.Stretch => "Stretch; aspect ratio changed",
+                OutputScalingMode.Crop => "Crop; aspect preserved, edges cropped",
+                _ => "Fit; aspect preserved, bars if needed",
+            };
+            outputInfo = $"{prefix} {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({modeNote}).";
         }
 
         SetField(ref _outputInfoText, outputInfo, nameof(OutputInfoText));
@@ -1562,7 +1684,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                     "FPS",
                     $"in={stats.InputFps:0.0}; out={stats.OutputFps:0.0}; vcOpen={stats.VirtualCameraOpen}; " +
                     $"send={stats.LastSendResult}; source={stats.SourceWidth}x{stats.SourceHeight}; " +
-                    $"output={stats.OutputWidth}x{stats.OutputHeight}; fitted=true");
+                    $"output={stats.OutputWidth}x{stats.OutputHeight}; mode={SelectedModeName}");
             }
         }
     }

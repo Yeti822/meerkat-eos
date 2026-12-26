@@ -37,14 +37,16 @@ public class FrameComposerTests
         };
 
         VideoFrame source = MakeFrame(2, 2, (x, y) => colors[y * 2 + x]);
-        var composer = new FrameComposer(targetWidth: 2, targetHeight: 2);
+        var composer = new FrameComposer();
 
-        ComposedFrame composed = composer.Compose(source, includeRgba: true);
+        ComposedFrame composed = composer.Compose(
+            source, 2, 2, OutputScalingMode.Fit, includeRgba: true);
 
         Assert.Equal(2, composed.Width);
         Assert.Equal(2, composed.Height);
         Assert.Equal(2, composed.SourceWidth);
         Assert.Equal(2, composed.SourceHeight);
+        Assert.Equal(OutputScalingMode.Fit, composed.ScalingMode);
 
         // Preview: top-left is A, in BGRA order.
         Assert.Equal(10, composed.Bgra[0]);
@@ -78,14 +80,14 @@ public class FrameComposerTests
     }
 
     [Fact]
-    public void Compose_CentresAFrameAtOneToOneWithBlackBars()
+    public void Compose_FitCentresA960x640FrameAtOneToOneIn960x720WithBars()
     {
-        // Simulates a 960x640 (3:2) 70D frame in a 960x720 (4:3) output: the content keeps
-        // its size and is centred, with black rows above and below.
+        // Equivalent to the 70D's 960x640 (3:2) source in the 960x720 (4:3) output.
         VideoFrame source = MakeFrame(8, 6, (x, y) => ((byte)(y + 1), (byte)(x + 10), 200));
-        var composer = new FrameComposer(targetWidth: 8, targetHeight: 8);
+        var composer = new FrameComposer();
 
-        ComposedFrame composed = composer.Compose(source, includeRgba: true);
+        ComposedFrame composed = composer.Compose(
+            source, 8, 8, OutputScalingMode.Fit, includeRgba: true);
 
         Assert.Equal(8, composed.Width);
         Assert.Equal(8, composed.Height);
@@ -103,45 +105,75 @@ public class FrameComposerTests
     }
 
     [Fact]
-    public void Compose_DoesNotUpscaleASmallerFrame()
+    public void Compose_FitUpscalesWhenTheTargetIsLarger()
     {
         VideoFrame source = MakeFrame(4, 2, (_, _) => (10, 20, 30));
-        var composer = new FrameComposer(targetWidth: 8, targetHeight: 8);
+        var composer = new FrameComposer();
 
-        ComposedFrame composed = composer.Compose(source, includeRgba: false);
+        ComposedFrame composed = composer.Compose(
+            source, 8, 8, OutputScalingMode.Fit, includeRgba: false);
 
-        // The 4x2 frame stays 4x2 at (2,3) in the 8x8 target.
-        AssertPixel(composed.Bgra, 8, 2, 3, 10, 20, 30);
-        AssertPixel(composed.Bgra, 8, 5, 3, 10, 20, 30);
-        AssertPixel(composed.Bgra, 8, 2, 4, 10, 20, 30);
-        AssertPixel(composed.Bgra, 8, 5, 4, 10, 20, 30);
-
-        AssertBlack(composed.Bgra, 8, 1, 3);
-        AssertBlack(composed.Bgra, 8, 6, 3);
-        AssertBlack(composed.Bgra, 8, 2, 2);
-        AssertBlack(composed.Bgra, 8, 2, 5);
+        // Fit scales 4x2 by 2 to 8x4 and centres it vertically at rows 2..5.
+        AssertBlack(composed.Bgra, 8, 0, 0);
+        AssertBlack(composed.Bgra, 8, 7, 0);
+        AssertPixel(composed.Bgra, 8, 0, 2, 10, 20, 30, tolerance: 35);
+        AssertPixel(composed.Bgra, 8, 7, 5, 10, 20, 30, tolerance: 35);
+        AssertBlack(composed.Bgra, 8, 0, 7);
     }
 
     [Fact]
-    public void Compose_DownscalesOnlyWhenTheFrameIsLargerThanTheOutput()
+    public void Compose_FitDownscalesAndAddsPillarboxBars()
     {
-        VideoFrame source = MakeFrame(16, 9, (_, _) => (200, 100, 50));
-        var composer = new FrameComposer(targetWidth: 8, targetHeight: 8);
+        // 16x12 (4:3) into 16x9 (16:9): downsized to 12x9, centred with 2px bars.
+        VideoFrame source = MakeFrame(16, 12, (_, _) => (200, 100, 50));
+        var composer = new FrameComposer();
 
-        ComposedFrame composed = composer.Compose(source, includeRgba: false);
+        ComposedFrame composed = composer.Compose(
+            source, 16, 9, OutputScalingMode.Fit, includeRgba: false);
 
-        Assert.Equal(8, composed.Width);
-        Assert.Equal(8, composed.Height);
-        AssertPixel(composed.Bgra, 8, 4, 4, 200, 100, 50, tolerance: 35);
+        AssertBlack(composed.Bgra, 16, 0, 4);
+        AssertBlack(composed.Bgra, 16, 15, 4);
+        AssertPixel(composed.Bgra, 16, 8, 4, 200, 100, 50, tolerance: 35);
+    }
+
+    [Fact]
+    public void Compose_StretchFillsTheTargetAndChangesAspect()
+    {
+        VideoFrame source = MakeFrame(8, 6, (_, _) => (200, 100, 50));
+        var composer = new FrameComposer();
+
+        ComposedFrame composed = composer.Compose(
+            source, 8, 8, OutputScalingMode.Stretch, includeRgba: false);
+
+        // The whole target is image, including the rows that would be bars in Fit.
+        AssertPixel(composed.Bgra, 8, 0, 0, 200, 100, 50, tolerance: 35);
+        AssertPixel(composed.Bgra, 8, 7, 7, 200, 100, 50, tolerance: 35);
+    }
+
+    [Fact]
+    public void Compose_CropFillsAndCropsTheEdges()
+    {
+        // 24x18 cropped to 24x12 at 1:1: top and bottom 3 rows are cut.
+        VideoFrame source = MakeFrame(24, 18, (x, y) => ((byte)(y + 1), (byte)(x + 10), 200));
+        var composer = new FrameComposer();
+
+        ComposedFrame composed = composer.Compose(
+            source, 24, 12, OutputScalingMode.Crop, includeRgba: false);
+
+        AssertPixel(composed.Bgra, 24, 0, 0, 4, 10, 200);
+        AssertPixel(composed.Bgra, 24, 23, 0, 4, 33, 200);
+        AssertPixel(composed.Bgra, 24, 0, 11, 15, 10, 200);
+        AssertPixel(composed.Bgra, 24, 23, 11, 15, 33, 200);
     }
 
     [Fact]
     public void Compose_OmitsRgbaWhenTheVirtualCameraIsNotOpen()
     {
         VideoFrame source = MakeFrame(4, 2, (_, _) => (1, 2, 3));
-        var composer = new FrameComposer(targetWidth: 8, targetHeight: 8);
+        var composer = new FrameComposer();
 
-        ComposedFrame composed = composer.Compose(source, includeRgba: false);
+        ComposedFrame composed = composer.Compose(
+            source, 8, 8, OutputScalingMode.Fit, includeRgba: false);
 
         Assert.Null(composed.Rgba);
         Assert.Equal(8 * 8 * 4, composed.Bgra.Length);
@@ -150,12 +182,14 @@ public class FrameComposerTests
     [Fact]
     public void Compose_ReusesItsOwnedBuffersBetweenFrames()
     {
-        var composer = new FrameComposer(targetWidth: 8, targetHeight: 8);
+        var composer = new FrameComposer();
         VideoFrame first = MakeFrame(4, 2, (_, _) => (1, 2, 3));
         VideoFrame second = MakeFrame(4, 2, (_, _) => (4, 5, 6));
 
-        ComposedFrame firstComposed = composer.Compose(first, includeRgba: true);
-        ComposedFrame secondComposed = composer.Compose(second, includeRgba: true);
+        ComposedFrame firstComposed = composer.Compose(
+            first, 8, 8, OutputScalingMode.Fit, includeRgba: true);
+        ComposedFrame secondComposed = composer.Compose(
+            second, 8, 8, OutputScalingMode.Fit, includeRgba: true);
 
         Assert.NotNull(firstComposed.Rgba);
         Assert.NotNull(secondComposed.Rgba);

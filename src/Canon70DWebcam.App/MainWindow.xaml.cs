@@ -168,7 +168,7 @@ public partial class MainWindow : Window
                 MessageBox.Show(
                     this,
                     $"The virtual camera is registered for this Windows user as “{_viewModel.VirtualCameraDeviceName}”.\n\n" +
-                    $"In OBS, add a Video Capture Device and select that device. The filter now defaults to 960×720; use Resolution/FPS Type Device Default (or Custom 960x720), FPS 30, and set the source transform to Fit to Screen. OBS scales it to your canvas.\n\n" +
+                    $"In OBS, add a Video Capture Device and select that device. Set Resolution/FPS Type to Device Default for 960×720, or Custom with {_viewModel.ObsResolution} for the selected output; use FPS 30 and set the source transform to Fit to Screen. OBS scales it to your canvas.\n\n" +
                     "If OBS was already running when you installed it, restart OBS so the new device appears.",
                     "Virtual camera installed",
                     MessageBoxButton.OK,

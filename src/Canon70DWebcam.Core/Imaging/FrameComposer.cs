@@ -23,37 +23,41 @@ public sealed class ComposedFrame
 
     public required int SourceHeight { get; init; }
 
-    /// <summary>Top-down BGRA32 bytes for the preview, including any padding.</summary>
+    /// <summary>Top-down BGRA32 bytes for the preview, including any bars.</summary>
     public required byte[] Bgra { get; init; }
 
     /// <summary>Bottom-up RGBA32 bytes for the UnityCapture shared-memory protocol.</summary>
     public byte[]? Rgba { get; init; }
+
+    public required OutputScalingMode ScalingMode { get; init; }
 }
 
 /// <summary>
-/// Fits a camera frame into the fixed Meerkat OBS output without upscaling. 960x720 is a
-/// standard UnityCapture/OBS mode, so the virtual-camera filter can use it as its default
-/// instead of a 16:9 mode. A 960x640 70D frame stays at 1:1 and is centred with 40-pixel
-/// black bars top and bottom. Larger frames are downscaled; smaller frames are never
-/// enlarged.
+/// Fits, stretches or crops a camera frame into the selected output size. The common
+/// 960x640 -> 960x720 Fit case stays at 1:1 and is a fast centred copy; the other modes
+/// use GDI+ for scaling and cropping.
 /// </summary>
 public sealed class FrameComposer
 {
-    public const int DefaultOutputWidth = 960;
-    public const int DefaultOutputHeight = 720;
+    public const int DefaultOutputWidth = OutputSettings.DefaultWidth;
+    public const int DefaultOutputHeight = OutputSettings.DefaultHeight;
 
-    private readonly int _targetWidth;
-    private readonly int _targetHeight;
     private byte[] _bgra = Array.Empty<byte>();
     private byte[]? _rgba;
+    private int _lastTargetWidth = -1;
+    private int _lastTargetHeight = -1;
     private int _lastSourceWidth = -1;
     private int _lastSourceHeight = -1;
-    private bool _lastWasScaled;
+    private OutputScalingMode _lastMode = OutputScalingMode.Fit;
 
-    public FrameComposer(
-        int targetWidth = DefaultOutputWidth,
-        int targetHeight = DefaultOutputHeight)
+    public ComposedFrame Compose(
+        VideoFrame source,
+        int targetWidth,
+        int targetHeight,
+        OutputScalingMode scalingMode,
+        bool includeRgba)
     {
+        ArgumentNullException.ThrowIfNull(source);
         if (targetWidth is <= 0 or > 3840 || targetHeight is <= 0 or > 2160)
         {
             throw new ArgumentOutOfRangeException(
@@ -61,62 +65,85 @@ public sealed class FrameComposer
                 $"Output size must be between 1x1 and 3840x2160; got {targetWidth}x{targetHeight}.");
         }
 
-        _targetWidth = targetWidth;
-        _targetHeight = targetHeight;
-    }
+        bool stateChanged =
+            _lastTargetWidth != targetWidth ||
+            _lastTargetHeight != targetHeight ||
+            _lastSourceWidth != source.Width ||
+            _lastSourceHeight != source.Height ||
+            _lastMode != scalingMode;
 
-    public int OutputWidth => _targetWidth;
+        EnsureBuffers(targetWidth, targetHeight, includeRgba);
 
-    public int OutputHeight => _targetHeight;
-
-    public ComposedFrame Compose(VideoFrame source, bool includeRgba)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        EnsureBuffers(includeRgba);
-
-        bool sourceFitsAtOneToOne =
-            source.Width <= _targetWidth && source.Height <= _targetHeight;
-
-        if (sourceFitsAtOneToOne)
+        bool sameSize = source.Width == targetWidth && source.Height == targetHeight;
+        if (sameSize)
         {
-            if (_lastWasScaled ||
-                _lastSourceWidth != source.Width ||
-                _lastSourceHeight != source.Height)
-            {
-                FillBlack();
-            }
+            Buffer.BlockCopy(source.Pixels, 0, _bgra, 0, _bgra.Length);
+        }
+        else if (scalingMode == OutputScalingMode.Fit)
+        {
+            double scale = Math.Min(
+                targetWidth / (double)source.Width,
+                targetHeight / (double)source.Height);
 
-            CopyCentered(source);
+            if (Math.Abs(scale - 1.0) < 0.000001)
+            {
+                if (stateChanged)
+                {
+                    FillBlack();
+                }
+
+                CopyCentered(source, targetWidth, targetHeight);
+            }
+            else
+            {
+                DrawScaled(source, targetWidth, targetHeight, scalingMode);
+                ForceOpaqueAlpha(_bgra);
+            }
+        }
+        else if (scalingMode == OutputScalingMode.Crop &&
+                 source.Width == targetWidth &&
+                 source.Height >= targetHeight)
+        {
+            CopyVerticalCrop(source, targetHeight);
+        }
+        else if (scalingMode == OutputScalingMode.Crop &&
+                 source.Height == targetHeight &&
+                 source.Width >= targetWidth)
+        {
+            CopyHorizontalCrop(source, targetWidth);
         }
         else
         {
-            DrawFitted(source);
+            DrawScaled(source, targetWidth, targetHeight, scalingMode);
             ForceOpaqueAlpha(_bgra);
         }
 
+        _lastTargetWidth = targetWidth;
+        _lastTargetHeight = targetHeight;
         _lastSourceWidth = source.Width;
         _lastSourceHeight = source.Height;
-        _lastWasScaled = !sourceFitsAtOneToOne;
+        _lastMode = scalingMode;
 
         if (includeRgba && _rgba is not null)
         {
-            BgraToRgba(_bgra, _rgba, _targetWidth, _targetHeight);
+            BgraToRgba(_bgra, _rgba, targetWidth, targetHeight);
         }
 
         return new ComposedFrame
         {
-            Width = _targetWidth,
-            Height = _targetHeight,
+            Width = targetWidth,
+            Height = targetHeight,
             SourceWidth = source.Width,
             SourceHeight = source.Height,
             Bgra = _bgra,
             Rgba = includeRgba ? _rgba : null,
+            ScalingMode = scalingMode,
         };
     }
 
-    private void EnsureBuffers(bool includeRgba)
+    private void EnsureBuffers(int width, int height, bool includeRgba)
     {
-        int required = checked(_targetWidth * _targetHeight * 4);
+        int required = checked(width * height * 4);
         if (_bgra.Length == required)
         {
             if (includeRgba && _rgba is null)
@@ -129,10 +156,6 @@ public sealed class FrameComposer
 
         _bgra = new byte[required];
         _rgba = includeRgba ? new byte[required] : null;
-        FillBlack();
-        _lastSourceWidth = -1;
-        _lastSourceHeight = -1;
-        _lastWasScaled = false;
     }
 
     private void FillBlack()
@@ -141,14 +164,14 @@ public sealed class FrameComposer
         pixels.Fill(0xFF000000u);
     }
 
-    private void CopyCentered(VideoFrame source)
+    private void CopyCentered(VideoFrame source, int targetWidth, int targetHeight)
     {
         int sourceRow = checked(source.Width * 4);
-        int targetRow = checked(_targetWidth * 4);
-        int left = (_targetWidth - source.Width) / 2;
-        int top = (_targetHeight - source.Height) / 2;
+        int targetRow = checked(targetWidth * 4);
+        int left = (targetWidth - source.Width) / 2;
+        int top = (targetHeight - source.Height) / 2;
 
-        if (left == 0 && source.Width == _targetWidth)
+        if (left == 0 && source.Width == targetWidth)
         {
             Buffer.BlockCopy(
                 source.Pixels,
@@ -171,7 +194,41 @@ public sealed class FrameComposer
         }
     }
 
-    private unsafe void DrawFitted(VideoFrame source)
+    private void CopyVerticalCrop(VideoFrame source, int targetHeight)
+    {
+        int rowSize = checked(source.Width * 4);
+        int top = (source.Height - targetHeight) / 2;
+        Buffer.BlockCopy(
+            source.Pixels,
+            top * rowSize,
+            _bgra,
+            0,
+            targetHeight * rowSize);
+    }
+
+    private void CopyHorizontalCrop(VideoFrame source, int targetWidth)
+    {
+        int sourceRow = checked(source.Width * 4);
+        int targetRow = checked(targetWidth * 4);
+        int left = (source.Width - targetWidth) / 2;
+        int leftBytes = checked(left * 4);
+
+        for (int y = 0; y < source.Height; y++)
+        {
+            Buffer.BlockCopy(
+                source.Pixels,
+                y * sourceRow + leftBytes,
+                _bgra,
+                y * targetRow,
+                targetRow);
+        }
+    }
+
+    private unsafe void DrawScaled(
+        VideoFrame source,
+        int targetWidth,
+        int targetHeight,
+        OutputScalingMode scalingMode)
     {
         fixed (byte* sourcePointer = source.Pixels)
         fixed (byte* destinationPointer = _bgra)
@@ -183,29 +240,39 @@ public sealed class FrameComposer
                 PixelFormat.Format32bppArgb,
                 (IntPtr)sourcePointer);
             using var destinationBitmap = new Bitmap(
-                _targetWidth,
-                _targetHeight,
-                _targetWidth * 4,
+                targetWidth,
+                targetHeight,
+                targetWidth * 4,
                 PixelFormat.Format32bppArgb,
                 (IntPtr)destinationPointer);
             using Graphics graphics = Graphics.FromImage(destinationBitmap);
 
             graphics.Clear(Color.Black);
             graphics.CompositingMode = CompositingMode.SourceCopy;
-            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            graphics.InterpolationMode = (targetWidth > 2560 || targetHeight > 1440)
+                ? InterpolationMode.HighQualityBilinear
+                : InterpolationMode.HighQualityBicubic;
             graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
             graphics.SmoothingMode = SmoothingMode.HighQuality;
             graphics.CompositingQuality = CompositingQuality.HighQuality;
 
-            double scale = Math.Min(
-                _targetWidth / (double)source.Width,
-                _targetHeight / (double)source.Height);
-            scale = Math.Min(scale, 1.0);
+            double scaleX = targetWidth / (double)source.Width;
+            double scaleY = targetHeight / (double)source.Height;
+            double scale = scalingMode switch
+            {
+                OutputScalingMode.Stretch => 1.0,
+                OutputScalingMode.Crop => Math.Max(scaleX, scaleY),
+                _ => Math.Min(scaleX, scaleY),
+            };
 
-            float drawWidth = (float)(source.Width * scale);
-            float drawHeight = (float)(source.Height * scale);
-            float x = (_targetWidth - drawWidth) / 2f;
-            float y = (_targetHeight - drawHeight) / 2f;
+            float drawWidth = scalingMode == OutputScalingMode.Stretch
+                ? targetWidth
+                : (float)(source.Width * scale);
+            float drawHeight = scalingMode == OutputScalingMode.Stretch
+                ? targetHeight
+                : (float)(source.Height * scale);
+            float x = (targetWidth - drawWidth) / 2f;
+            float y = (targetHeight - drawHeight) / 2f;
 
             // TileFlipXY makes the bicubic filter mirror edge pixels instead of sampling
             // transparent black outside the source, which avoids dark/transparent fringes.

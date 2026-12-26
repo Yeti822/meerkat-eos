@@ -589,6 +589,36 @@
                             <ScrollViewer VerticalScrollBarVisibility="Hidden"
                                           HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Margin="0,2,4,0">
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="128" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Output size"
+                                                   Style="{StaticResource FieldLabel}" />
+                                        <ComboBox Grid.Column="1"
+                                                  AutomationProperties.Name="Output size"
+                                                  ItemsSource="{Binding OutputResolutionOptions}"
+                                                  SelectedItem="{Binding SelectedOutputResolution, Mode=TwoWay}"
+                                                  ItemTemplate="{StaticResource LabelTemplate}"
+                                                  ToolTip="Resolution sent to the virtual camera. OBS must request the same resolution. 960×720 is the filter's Device Default." />
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="128" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Fitting"
+                                                   Style="{StaticResource FieldLabel}" />
+                                        <ComboBox Grid.Column="1"
+                                                  AutomationProperties.Name="Fitting mode"
+                                                  ItemsSource="{Binding ScalingModeOptions}"
+                                                  SelectedItem="{Binding SelectedScalingMode, Mode=TwoWay}"
+                                                  ItemTemplate="{StaticResource LabelTemplate}"
+                                                  ToolTip="Fit preserves aspect and adds bars; Stretch fills and changes aspect; Crop fills and cuts edges." />
+                                    </Grid>
+
                                     <Border Background="#101720"
                                             BorderBrush="#223040"
                                             BorderThickness="1"
@@ -617,7 +647,7 @@
                                                     HorizontalAlignment="Left"
                                                     Click="CopyObsResolutionButton_Click"
                                                     AutomationProperties.Name="Copy OBS resolution"
-                                                    ToolTip="Copies 960x720 for OBS's Custom resolution field."
+                                                    ToolTip="Copies the selected resolution for OBS's Custom resolution field."
                                                     Margin="0,6,0,0" />
                                         </StackPanel>
                                     </Border>
@@ -626,7 +656,7 @@
                                                Style="{StaticResource Caption}"
                                                Foreground="{StaticResource TextBrush}"
                                                Margin="0,0,0,8" />
-                                    <TextBlock Text="Meerkat EOS always sends 960×720 to OBS. The 70D's 960×640 frame is centred 1:1 with 40px black bars top and bottom, without stretching or upscaling; the test pattern is downscaled to fit. OBS handles the canvas size."
+                                    <TextBlock Text="Meerkat EOS sends the selected output size to OBS. The filter's Device Default is 960×720; for any other size, set OBS to Custom with that same resolution. Fit adds bars, Stretch fills and changes the aspect ratio, and Crop fills while cutting the edges. OBS then scales the output to its canvas."
                                                Style="{StaticResource Caption}"
                                                Margin="0,0,0,8" />
                                     <TextBlock Text="The EOS 70D's USB live view runs at up to about 30 fps. A 60 fps OBS output would repeat camera frames."

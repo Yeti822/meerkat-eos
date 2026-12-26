@@ -20,18 +20,28 @@ No kernel-mode driver, no Canon subscription, no EOS Webcam Utility.
 
 ## Read this first: resolution and frame-rate limits
 
-This app does not use EOS Webcam Utility. It talks directly to the camera with Canon's EDSDK and composes the live-view picture into a fixed **960×720** frame for the virtual camera. The bundled UnityCapture filter's **Device Default** is now 960×720 as well, so OBS can use its device-default resolution.
+This app does not use EOS Webcam Utility. It talks directly to the camera with Canon's EDSDK and composes the live-view picture into the output size you select for the virtual camera. The default is **960×720**, which is also the bundled UnityCapture filter's **Device Default**, so a fresh OBS source can use Device Default without a Custom resolution.
+
+The output list mirrors every fixed mode the bundled filter advertises, including **960×540**, 640×360, 1280×720, 1920×1080, 2560×1440, 3840×2160, 4:3 sizes such as 1440×1080 and 1920×1440, and 16:10 sizes. Full list:
+
+`960×720` (default), `960×540`, `1280×720`, `1920×1080`, `2560×1440`, `3840×2160`, `640×360`, `480×270`, `256×144`, `1440×1080`, `1920×1440`, `2880×2160`, `640×480`, `480×360`, `320×240`, `192×144`, `1280×800`, `1680×1050`, `1920×1200`, `2560×1600`, `2880×1800`, `1440×900`.
+
+Choose how the picture is placed:
+
+- **Fit** preserves the aspect ratio and adds bars if needed.
+- **Stretch** fills the output and changes the aspect ratio.
+- **Crop** fills the output, preserves the aspect ratio and cuts the edges.
 
 The EOS 70D's USB live view is limited to **about 30 fps**. The camera's 720p60 mode is a movie-recording mode, not a 60 fps EDSDK live-view feed. This app does not fake 60 fps by repeating frames. A 60 fps OBS canvas can be configured, but the camera motion would still be 30 fps.
 
-On the EOS 70D used to validate this build, the USB feed is **960×640** (3:2). Meerkat centres that picture at 1:1 inside the 960×720 (4:3) output, adding 40 pixels of black above and below; it does not stretch or upscale. The built-in 1024×680 test pattern is downscaled to fit. The preview overlay reports both sizes:
+On the EOS 70D used to validate this build, the USB feed is **960×640** (3:2). With the default **960×720 + Fit**, Meerkat centres that picture at 1:1 and adds 40 pixels of black above and below. The built-in 1024×680 test pattern is downscaled for that default. The overlay reports both sizes:
 
 - `USB 960×640` is the source frame.
-- `OUT 960×720 · fitted` is the virtual-camera output. No frame is enlarged.
+- `OUT 960×720 · Fit` is the virtual-camera output.
 
-OBS can scale 960×720 to 1920×1080, 2560×1440 or 3840×2160 on its GPU. That changes the stream/canvas size; it cannot add detail the camera did not send. If you need true native 1080p from a 70D, the reliable route is the camera's HDMI output into an HDMI capture device.
+OBS can scale the selected output to your canvas on its GPU. That changes the stream/canvas size; it cannot add detail the camera did not send. If you need true native 1080p from a 70D, the reliable route is the camera's HDMI output into an HDMI capture device.
 
-> **OBS compatibility note:** use **Resolution/FPS Type: Device Default** (or **Custom** resolution `960x720`), **FPS 30**, and **Fit to Screen**. If an existing OBS source is still set to the old Custom `960x640` or `1024x680`, change it to `960x720`; otherwise UnityCapture shows its blue/pink "resolution mismatch" card. Fully close and reopen OBS after updating the app so it loads the new filter default.
+> **OBS compatibility note:** the app's selected output resolution and OBS's requested resolution must match. Use **Resolution/FPS Type: Device Default** for `960x720`, or **Custom** (or the matching mode) for any other selected size such as `960x540`. Use **FPS 30** and **Fit to Screen**. Changing the output in Meerkat EOS does **not** change OBS; use the **Copy OBS resolution** button on the Output tab. Existing OBS sources still on the old Custom `960x640`/`1024x680` must be changed. Fully close and reopen OBS after updating the app so it loads the new filter default.
 
 Audio is not carried by this USB live-view path. Continue using an HDMI capture, USB interface, or another OBS audio source.
 
@@ -52,8 +62,9 @@ Audio is not carried by this USB live-view path. Continue using an HDMI capture,
   - AF On pulse (autofocus start and release).
   - Manual focus drive (Near 1/2/3 and Far 1/2/3).
 - Shows the camera's current shooting mode and which settings the current mode allows.
-- Fixed **960×720** OBS output: the 70D's 960×640 picture is centred at 1:1 with 40px bars top/bottom; it is not stretched or upscaled. OBS handles canvas sizing on its GPU.
-- Bundled UnityCapture filter's **Device Default** is 960×720, so OBS's device-default source mode matches the app.
+- Selectable output resolution: all 22 UnityCapture fixed modes, including **960×540**, 1280×720, 1920×1080, 2560×1440, 3840×2160, 4:3 and 16:10 sizes.
+- Selectable fitting: **Fit** (letterbox/pillarbox), **Stretch** (fill; changes aspect) and **Crop** (fill; cuts edges).
+- Default **960×720 + Fit**: the 70D's 960×640 picture is centred at 1:1 with 40px bars top/bottom. The filter's **Device Default** is 960×720, so OBS's device-default source mode matches the default.
 - Built-in test pattern so you can verify the virtual camera and OBS without the camera.
 - Per-user Windows installer (no administrator prompt) that installs to a local Programs folder, creates Start Menu and uninstall entries, and registers the virtual camera.
 - Automatic per-user virtual-camera registration at startup — no administrator prompt and no click needed; stale registrations from a moved app copy are repaired.
@@ -106,9 +117,9 @@ If OBS was already running during installation or first launch, fully close and 
 1. Set **Source** to **Test pattern (demo)**.
 2. Click **Start test pattern**.
 3. In OBS, add **Video Capture Device** and select **Meerkat EOS Virtual Camera**.
-4. Set **Resolution/FPS Type** to **Device Default** (the filter default is now 960×720) or **Custom** with `960x720`, set **FPS** to **30**, and set the source transform to **Fit to Screen**. The app's **Output** tab shows 960×720 and has a **Copy OBS resolution** button for the Custom field.
+4. Set **Resolution/FPS Type** to **Device Default** for the default 960×720, or **Custom** with the selected output resolution, set **FPS** to **30**, and set the source transform to **Fit to Screen**. The app's **Output** tab shows the selected size and has a **Copy OBS resolution** button for the Custom field.
 
-You should see the simulated test card at 960×720, scaled into your OBS canvas. The on-screen test card is clearly labelled `SIMULATED 70D FEED`.
+You should see the simulated test card at the selected output, scaled into your OBS canvas. The on-screen test card is clearly labelled `SIMULATED 70D FEED`.
 
 ### 4. Connect the 70D
 
@@ -116,7 +127,7 @@ You should see the simulated test card at 960×720, scaled into your OBS canvas.
 2. Set the 70D's mode dial to **Movie** for the normal 16:9 streaming live view. (For manual movie exposure, set the camera's movie exposure option to Manual too.)
 3. Connect the 70D with USB and turn it on.
 4. In the app, set **Source** to **Canon EOS 70D (USB)** and click **Connect camera**.
-5. Check the preview. The overlay will show the 960×640 USB source and the 960×720 output with its bars.
+5. Check the preview. The overlay shows the 960×640 USB source, the selected output and the chosen fitting mode.
 
 If the app says the camera is busy, close EOS Utility / EOS Webcam Utility and try again.
 
@@ -124,11 +135,11 @@ If the app says the camera is busy, close EOS Utility / EOS Webcam Utility and t
 
 1. In OBS, add a **Video Capture Device** source.
 2. Choose **Meerkat EOS Virtual Camera**.
-3. Set **Resolution/FPS Type** to **Device Default** (now 960×720) or **Custom** with `960x720`.
+3. Set **Resolution/FPS Type** to **Device Default** for the default 960×720, or **Custom** (or the matching mode) for the output selected in the app.
 4. Set **FPS** to **30**.
 5. Set the source transform to **Fit to Screen** (or use Fill/crop in OBS if you prefer).
 
-The virtual-camera protocol is fixed-resolution: the app always sends 960×720 and OBS must request that size. A mismatch shows the filter's blue/pink "resolution mismatch" card. OBS then scales it to the canvas using the GPU. If your source still requests the old `960x640` or `1024x680`, change it to 960×720.
+The virtual-camera protocol is fixed-resolution: the app sends the selected output and OBS must request that size. A mismatch shows the filter's blue/pink "resolution mismatch" card. OBS then scales it to the canvas using the GPU. If your source still requests the old `960x640` or `1024x680`, change it to the selected output.
 
 ---
 
@@ -199,7 +210,7 @@ The 70D has a physical mode dial and Canon's EDSDK does not let a computer chang
 The virtual camera is the 64-bit DirectShow source filter from **UnityCapture** (MIT licensed), bundled with the app and registered per Windows user under `HKCU\Software\Classes\CLSID`. It is user-mode COM; it is not a kernel driver or service.
 
 - Registered name: **Meerkat EOS Virtual Camera**.
-- The filter supports a range of DirectShow modes and custom sizes (width must be a multiple of 4). Its **Device Default** is now **960×720**, and Meerkat sends a fixed 960×720 frame. In OBS use **Resolution/FPS Type: Device Default** (or Custom `960x720`).
+- The filter supports a range of DirectShow modes and custom sizes (width must be a multiple of 4). Its **Device Default** is **960×720**. Meerkat's selectable output list mirrors every fixed filter mode. In OBS use **Device Default** for 960×720, or **Custom** with the selected resolution for anything else.
 - Because it is registered in `HKCU`, it is visible to applications running as the same Windows user. Use a 64-bit capture application such as 64-bit OBS.
 - The app holds the camera directly, not EOS Utility or EOS Webcam Utility.
 - To remove the registration: open the **Output** tab and click **Remove user registration**. That suppresses automatic startup registration until you use **Install virtual camera** / **Reinstall virtual camera** again.
@@ -255,7 +266,7 @@ OBS has a Windows DLL blocklist for the older generic `UnityCaptureFilter64bit.d
 
 1. Make sure the app says **Connected** and you can see live view or the test pattern.
 2. Select **Meerkat EOS Virtual Camera** again in OBS.
-3. Set **Resolution/FPS Type: Device Default** (the filter now defaults to 960×720) or **Custom** with `960x720`, and set **FPS 30**. An existing Custom `960x640`/`1024x680` source must be changed to 960×720.
+3. Match the output selected in Meerkat EOS: **Device Default** for 960×720, or **Custom** with the selected resolution. Set **FPS 30**. An existing Custom `960x640`/`1024x680` source must be changed.
 4. Restart OBS if you installed the virtual camera while OBS was open.
 5. If the card says "Unity has not started sending image data", the app is not streaming yet or OBS was already open before the app connected. Wait a couple of seconds or reselect the device. (The UnityCapture filter supplies its own fallback card text.)
 6. If the card is **green** and says "Unity has stopped sending image data", see [OBS flashes the green "Unity has stopped sending image data" card](#obs-flashes-the-green-unity-has-stopped-sending-image-data-card). It means OBS has not received a new frame for about one second; it is UnityCapture's built-in fallback, not an EDSDK camera error.
@@ -267,7 +278,7 @@ The default UnityCapture "sending stopped" card is a solid green key. It appears
 - Check Task Manager while streaming: compare CPU for the game, `obs64.exe` and `MeerkatEOS.exe`.
 - In OBS, set **Settings → Output → Streaming → Encoder** to a hardware encoder (NVIDIA NVENC, AMD AMF or Intel QuickSync) if it is still on x264. This is usually the largest CPU saving.
 - Use **FPS 30** in OBS unless the stream needs 60. The camera feed is only 30 fps.
-- Meerkat EOS 1.6.1 sends a fixed 960×720 frame. In OBS use **Resolution/FPS Type: Device Default** (the filter now defaults to 960×720) or **Custom** `960x720`, **FPS 30**, and **Fit to Screen**; let OBS scale it on the GPU.
+- Meerkat EOS 1.7.0 sends the selected output. Match it in OBS (**Device Default** for 960×720, otherwise **Custom** with the selected resolution), use **FPS 30**, and **Fit to Screen**; let OBS scale it on the GPU. Higher output resolutions and Stretch/Crop can increase CPU use in the app.
 - Make sure only one OBS source is using **Meerkat EOS Virtual Camera**.
 - If a game is maxing the CPU, cap its frame rate or lower CPU-heavy settings; otherwise it can starve both OBS and Meerkat. Setting OBS/Meerkat to Above Normal priority is only a stopgap.
 - Close unused browser docks and extra multi-streaming features.
@@ -276,17 +287,26 @@ If the green is visible only in the Twitch/recorded output while OBS's own previ
 
 ### OBS shows the image stretched or with bars
 
-Use OBS's source transform, not Meerkat EOS:
+Meerkat EOS now has its own **Fitting** control on the Output tab:
 
-- **Fit to Screen** shows the whole frame and fills unused space with black.
-- **Stretch to Screen** fills the frame but changes the aspect ratio.
+- **Fit** preserves the aspect ratio and adds bars if needed.
+- **Stretch** fills the app's output frame and changes the aspect ratio.
+- **Crop** fills the app's output frame, preserves aspect and cuts the edges.
+
+After that, use OBS's source transform to fit the selected output into the canvas:
+
+- **Fit to Screen** shows the whole output and fills unused canvas with black.
+- **Stretch to Screen** fills the canvas but changes the aspect ratio.
 - **Fill** in OBS's source transform crops the edges as needed.
-
-Meerkat EOS no longer has its own Fit/Fill controls; OBS handles all canvas fitting.
 
 ### How do I stream 1080p, 2K or 4K?
 
-Set OBS's canvas/output resolution to the size you want and set the source transform to **Fit to Screen**. OBS scales Meerkat's fixed 960×720 frame on the GPU. Meerkat EOS does not upscale, so these are OBS canvas sizes, not additional camera detail. The source and output sizes are shown in the `USB …` and `OUT 960×720 · fitted` chips.
+You have two choices:
+
+- Select 1920×1080, 2560×1440 or 3840×2160 in Meerkat EOS (and set OBS to the same resolution). Meerkat performs the scaling; this uses more CPU, especially at 4K.
+- Keep the lighter 960×720 or 960×540 output and let OBS scale it to a 1080p/2K/4K canvas on the GPU.
+
+Neither adds camera detail the 70D did not send. The source and output sizes are shown in the `USB …` and `OUT … · Fit/Stretch/Crop` chips.
 
 ### Why is the output not 60 fps?
 
@@ -416,13 +436,14 @@ EDSDK\                      bundled Canon EDSDK 13.11.0 x64 runtime and notice
 Hardware validation was performed on a physical **Canon EOS 70D** (firmware 1.1.3, EF-S 18-135mm f/3.5-5.6 IS STM) over USB, using the Windows 64-bit EDSDK 13.11.0 API.
 
 - The 70D was detected, an EDSDK session opened, and live view started.
-- The tested 70D's native USB live-view frame was **960×640**. The earlier 1.3–1.5 releases upscaled that frame to 1080p/2K/4K; 1.6.0 sent it natively. Since 1.6.1 the app sends a fixed 960×720, centring the 960×640 picture 1:1 with 40px black bars; OBS handles canvas scaling.
+- The tested 70D's native USB live-view frame was **960×640**. The earlier 1.3–1.5 releases upscaled that frame to 1080p/2K/4K; 1.6.0 sent it natively; 1.6.1 made 960×720 the fixed output. Since 1.7.0 the output size and Fit/Stretch/Crop mode are selectable, with 960×720 + Fit as the default.
 - Aperture, shutter speed, ISO, metering mode, white balance, color temperature and Picture Style values were changed and read back from the camera.
 - Manual focus drive Near/Far commands were accepted with the lens AF/MF switch in MF. With the switch in AF, AF On was triggered and released; the camera then accepted exposure changes, confirming it was no longer AF-busy.
 - AF operation values are read-only in EDSDK; live-view AF area changes were accepted.
 - The app's per-user virtual camera appeared to FFmpeg and to **OBS Studio 33.0.3** as **Meerkat EOS Virtual Camera**.
-- 1.6.1 fixed-output validation: the 1024×680 test pattern was captured through FFmpeg at 960×720 and through OBS 33.0.3 with the source on Device Default (the patched filter's default is 960×720), at 30 fps. OBS rendered the 960×720 test frame; the app log reported `1024x680 -> 960x720; fitted, no upscaling`. The 70D's 960×640 path is covered by the 1:1 centring test and the same composer path.
-- 36 automated tests pass, covering value mapping, 960×720 composition, 1:1 centring with bars, no-upscale/downscale behaviour, buffer reuse, UnityCapture's vertical-flip requirement, JPEG decoding, the test source, release-version comparison and the virtual-camera shared-memory handshake.
+- 1.6.1 fixed-output validation: the 1024×680 test pattern was captured through FFmpeg at 960×720 and through OBS 33.0.3 with the source on Device Default (the filter's default is 960×720), at 30 fps.
+- 1.7.0 selectable-output validation: selecting 960×540 Crop and 1280×720 Stretch through the actual Output-tab controls updated the frame engine, app log and saved settings. FFmpeg captured 960×540, 1280×720 and 3840×2160 outputs. OBS Studio 33.0.3 with a Custom 960×540 source rendered the 960×540 output; Device Default still selects the 960×720 default. The test suite also covers 70D-equivalent 960×640→960×720 Fit, Fit upscaling/downscaling and Crop.
+- 38 automated tests pass, covering value mapping, Fit (bars, upscale, downscale), Stretch, Crop, buffer reuse, UnityCapture's vertical-flip requirement, JPEG decoding, the test source, release-version comparison and the virtual-camera shared-memory handshake.
 - The test-pattern virtual-camera path was also captured through FFmpeg, and the UI was checked with an off-screen WPF render.
 - The version 1.4.0 per-user installer was tested on Windows 11 under a non-administrator account: silent install, Start Menu shortcut, Add/Remove Programs entry, app launch, and the virtual-camera registration moving to `%LOCALAPPDATA%\Programs\MeerkatEOS\VirtualCamera\UnityCaptureFilter64.dll`. Uninstall removed the app files, shortcut, uninstall entry, and virtual-camera registration. The app closed without the earlier shutdown exception.
 - The 1.5.0 diagnostics tool was exercised against the installed app: Windows DirectShow enumeration listed Meerkat; a deliberately created broken video-device registration was detected and removed while Meerkat's registration remained; OBS 33.0.3's process, 64-bit architecture, and matching Windows user were detected; the report and support bundle were generated; and the Repair button completed with no remaining broken entries.
@@ -430,11 +451,11 @@ Hardware validation was performed on a physical **Canon EOS 70D** (firmware 1.1.
 
 Things still caveated or untested:
 
-- **Movie mode** was not tested because the camera was left in M mode. In M the feed is 3:2; switch the mode dial to Movie for native 16:9 framing, or use OBS's Fit/Fill transform to handle the aspect ratio.
+- **Movie mode** was not tested because the camera was left in M mode. In M the feed is 3:2; switch the mode dial to Movie for native 16:9 framing, or use Meerkat's Fit/Stretch/Crop and OBS's source transform to handle the aspect ratio.
 - **60 fps** was not achievable: the 70D's USB EDSDK live view is 30 fps. Polling at 60 Hz confirmed the app can keep up with the camera's 30 fps frames; it does not make the camera produce 60. 60 fps output would only repeat frames.
 - **Exposure compensation** was disabled in M, as expected. It was not tested in a mode that allows it.
 - AF On was sent and released, but autofocus lock quality was not measured with a focus chart.
-- The 1.6.1 70D path composes 960×640 into 960×720 with a fast 1:1 copy (no GDI+ scaling); only the 1024×680 test pattern uses the downscale path. The in-app preview updates at 20 fps and the virtual-camera feed still receives every camera frame. The 70D's 960×640 frame has not been re-benchmarked on this development PC since the 1.6.0/1.6.1 changes.
+- The 1.7.0 default 70D path (960×640→960×720 Fit) remains a fast 1:1 copy with no GDI+ scaling; 960×540 Crop is also a fast 1:1 crop. Other resolutions/modes use GDI+ scaling and will use more CPU, especially 1080p/2K/4K and Stretch. The in-app preview updates at 20 fps and the virtual-camera feed still receives every camera frame. The 70D's 960×640 frame has not been re-benchmarked on this development PC since the 1.6.x changes.
 - Other capture applications besides FFmpeg and OBS were not tested.
 - The tested 70D's USB feed was 960×640, not native 1080p. True native 1080p from a 70D requires HDMI capture.
 

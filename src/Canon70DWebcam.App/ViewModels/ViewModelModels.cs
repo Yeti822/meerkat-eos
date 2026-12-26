@@ -1,3 +1,5 @@
+using Canon70DWebcam.Core.Models;
+
 namespace Canon70DWebcam.App.ViewModels;
 
 public enum CameraSourceKind
@@ -7,6 +9,16 @@ public enum CameraSourceKind
 }
 
 public sealed record SourceOption(CameraSourceKind Kind, string Label)
+{
+    public override string ToString() => Label;
+}
+
+public sealed record OutputResolutionOption(int Width, int Height, string Label)
+{
+    public override string ToString() => Label;
+}
+
+public sealed record OutputScalingModeOption(OutputScalingMode Mode, string Label)
 {
     public override string ToString() => Label;
 }
