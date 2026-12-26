@@ -39,9 +39,10 @@ public class FrameComposerTests
         VideoFrame source = MakeFrame(2, 2, (x, y) => colors[y * 2 + x]);
         var composer = new FrameComposer();
 
-        ComposedFrame composed = composer.Compose(source, 2, 2, ScalingMode.Fit, includeRgba: true);
+        ComposedFrame composed = composer.Compose(source, includeRgba: true);
 
-        // Preview: top-left is A, in BGRA order.
+        // Preview: top-left is A, in BGRA order, using the source buffer without copying.
+        Assert.Same(source.Pixels, composed.Bgra);
         Assert.Equal(10, composed.Bgra[0]);
         Assert.Equal(20, composed.Bgra[1]);
         Assert.Equal(30, composed.Bgra[2]);
@@ -66,88 +67,44 @@ public class FrameComposerTests
     }
 
     [Fact]
-    public void Compose_Fit_LetterboxesAndCentresTheScaledImage()
+    public void Compose_KeepsTheCameraFrameAtItsNativeSize()
     {
-        VideoFrame source = MakeFrame(4, 2, (_, _) => (200, 100, 50));
+        VideoFrame source = MakeFrame(7, 5, (_, _) => (10, 20, 30));
         var composer = new FrameComposer();
 
-        ComposedFrame composed = composer.Compose(source, 8, 8, ScalingMode.Fit, includeRgba: false);
+        ComposedFrame composed = composer.Compose(source, includeRgba: true);
 
-        Assert.True(composed.IsLetterboxed);
-        Assert.Equal(2.0, composed.ScaleFactor, 3);
-
-        // 4x2 scaled by 2 becomes 8x4 and is vertically centred at y=2..5.
-        AssertPixel(composed.Bgra, 8, 0, 0, 0, 0, 0);
-        AssertPixel(composed.Bgra, 8, 4, 1, 0, 0, 0);
-        AssertPixel(composed.Bgra, 8, 4, 2, 200, 100, 50, tolerance: 25);
-        AssertPixel(composed.Bgra, 8, 0, 5, 200, 100, 50, tolerance: 25);
-        AssertPixel(composed.Bgra, 8, 7, 6, 0, 0, 0);
-    }
-
-    [Fact]
-    public void Compose_Fill_CropsAndDoesNotLeaveLetterboxBars()
-    {
-        VideoFrame source = MakeFrame(4, 2, (_, _) => (200, 100, 50));
-        var composer = new FrameComposer();
-
-        ComposedFrame composed = composer.Compose(source, 8, 8, ScalingMode.Fill, includeRgba: false);
-
-        Assert.False(composed.IsLetterboxed);
-        Assert.Equal(4.0, composed.ScaleFactor, 3);
-
-        AssertPixel(composed.Bgra, 8, 0, 0, 200, 100, 50, tolerance: 25);
-        AssertPixel(composed.Bgra, 8, 7, 0, 200, 100, 50, tolerance: 25);
-        AssertPixel(composed.Bgra, 8, 0, 7, 200, 100, 50, tolerance: 25);
-        AssertPixel(composed.Bgra, 8, 7, 7, 200, 100, 50, tolerance: 25);
-    }
-
-    [Theory]
-    [InlineData(2560, 1440)]
-    [InlineData(3840, 2160)]
-    public void Compose_SupportsHigherResolutionOutputs(int width, int height)
-    {
-        VideoFrame source = MakeFrame(16, 9, (_, _) => (10, 20, 30));
-        var composer = new FrameComposer();
-
-        ComposedFrame composed = composer.Compose(source, width, height, ScalingMode.Fit, includeRgba: true);
-
-        Assert.Equal(width, composed.Width);
-        Assert.Equal(height, composed.Height);
-        Assert.True(composed.IsUpscaled);
-        Assert.Equal(width * height * 4, composed.Bgra.Length);
+        Assert.Equal(7, composed.Width);
+        Assert.Equal(5, composed.Height);
+        Assert.Same(source.Pixels, composed.Bgra);
         Assert.NotNull(composed.Rgba);
-        byte[] rgba = composed.Rgba!;
-        Assert.Equal(width * height * 4, rgba.Length);
-        Assert.Equal(30, rgba[0]);
-        Assert.Equal(20, rgba[1]);
-        Assert.Equal(10, rgba[2]);
-        Assert.Equal(255, rgba[3]);
+        Assert.Equal(7 * 5 * 4, composed.Rgba!.Length);
     }
 
     [Fact]
-    public void Compose_RejectsOversizedTarget()
+    public void Compose_OmitsRgbaWhenTheVirtualCameraIsNotOpen()
     {
-        VideoFrame source = MakeFrame(2, 2, (_, _) => (1, 2, 3));
+        VideoFrame source = MakeFrame(4, 2, (_, _) => (1, 2, 3));
         var composer = new FrameComposer();
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => composer.Compose(source, 3841, 1080, ScalingMode.Fit, includeRgba: false));
+        ComposedFrame composed = composer.Compose(source, includeRgba: false);
+
+        Assert.Null(composed.Rgba);
+        Assert.Same(source.Pixels, composed.Bgra);
     }
 
-    private static void AssertPixel(
-        byte[] bgra,
-        int width,
-        int x,
-        int y,
-        byte blue,
-        byte green,
-        byte red,
-        int tolerance = 0)
+    [Fact]
+    public void Compose_ReusesItsRgbaBufferBetweenFrames()
     {
-        int offset = (y * width + x) * 4;
-        Assert.InRange(bgra[offset], blue - tolerance, blue + tolerance);
-        Assert.InRange(bgra[offset + 1], green - tolerance, green + tolerance);
-        Assert.InRange(bgra[offset + 2], red - tolerance, red + tolerance);
-        Assert.Equal(255, bgra[offset + 3]);
+        var composer = new FrameComposer();
+        VideoFrame first = MakeFrame(4, 2, (_, _) => (1, 2, 3));
+        VideoFrame second = MakeFrame(4, 2, (_, _) => (4, 5, 6));
+
+        ComposedFrame firstComposed = composer.Compose(first, includeRgba: true);
+        ComposedFrame secondComposed = composer.Compose(second, includeRgba: true);
+
+        Assert.NotNull(firstComposed.Rgba);
+        Assert.NotNull(secondComposed.Rgba);
+        Assert.Same(firstComposed.Rgba, secondComposed.Rgba);
     }
 }

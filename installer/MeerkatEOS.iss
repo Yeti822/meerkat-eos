@@ -8,7 +8,7 @@
 ;   "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" installer\MeerkatEOS.iss
 
 #define MyAppName "Meerkat EOS"
-#define MyAppVersion "1.5.0"
+#define MyAppVersion "1.6.0"
 #define MyAppPublisher "Meerkat EOS"
 #define MyAppURL "https://github.com/Yeti822/meerkat-eos"
 #define MyAppExeName "MeerkatEOS.exe"
@@ -23,8 +23,8 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}/releases
 AppCopyright=Meerkat EOS
-VersionInfoVersion=1.5.0.0
-VersionInfoProductVersion=1.5.0
+VersionInfoVersion=1.6.0.0
+VersionInfoProductVersion=1.6.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} installer
 VersionInfoProductName={#MyAppName}

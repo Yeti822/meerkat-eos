@@ -168,7 +168,7 @@ public partial class MainWindow : Window
                 MessageBox.Show(
                     this,
                     $"The virtual camera is registered for this Windows user as “{_viewModel.VirtualCameraDeviceName}”.\n\n" +
-                    $"In OBS, add a Video Capture Device, select that device, and set its resolution to {_viewModel.OutputResolutionLabel} at 30 FPS.\n\n" +
+                    $"In OBS, add a Video Capture Device, select that device, set Resolution/FPS Type to Custom, and set Resolution to {_viewModel.NativeResolutionLabel} (the native frame size shown in Meerkat EOS) at 30 FPS. OBS scales it to your canvas.\n\n" +
                     "If OBS was already running when you installed it, restart OBS so the new device appears.",
                     "Virtual camera installed",
                     MessageBoxButton.OK,
@@ -359,6 +359,28 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             ShowError("Logs", $"Could not open the log folder: {ex.Message}");
+        }
+    }
+
+    private void CopyObsResolutionButton_Click(object sender, RoutedEventArgs e)
+    {
+        string resolution = _viewModel.NativeOBSResolution;
+        if (string.IsNullOrWhiteSpace(resolution))
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(resolution);
+            _viewModel.SetStatusMessage(
+                $"Copied {resolution} for OBS's Custom resolution field.",
+                StatusSeverity.Success);
+        }
+        catch (Exception ex)
+        {
+            AppLog.WriteException("Copy OBS resolution", ex);
+            ShowError("Copy OBS resolution", $"Could not copy the native resolution: {ex.Message}");
         }
     }
 

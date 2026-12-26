@@ -589,36 +589,6 @@
                             <ScrollViewer VerticalScrollBarVisibility="Hidden"
                                           HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Margin="0,2,4,0">
-                                    <Grid Margin="0,0,0,12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="128" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Output size"
-                                                   Style="{StaticResource FieldLabel}" />
-                                        <ComboBox Grid.Column="1"
-                                                  AutomationProperties.Name="Output size"
-                                                  ItemsSource="{Binding OutputResolutionOptions}"
-                                                  SelectedItem="{Binding SelectedOutputResolution, Mode=TwoWay}"
-                                                  ItemTemplate="{StaticResource LabelTemplate}"
-                                                  ToolTip="Resolution of the frame sent to the virtual camera. OBS should be set to match." />
-                                    </Grid>
-
-                                    <Grid Margin="0,0,0,12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="128" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Fitting"
-                                                   Style="{StaticResource FieldLabel}" />
-                                        <ComboBox Grid.Column="1"
-                                                  AutomationProperties.Name="Fitting mode"
-                                                  ItemsSource="{Binding ScalingModeOptions}"
-                                                  SelectedItem="{Binding SelectedScalingMode, Mode=TwoWay}"
-                                                  ItemTemplate="{StaticResource LabelTemplate}"
-                                                  ToolTip="Fit keeps the whole image and adds black bars; Fill crops the edges." />
-                                    </Grid>
-
                                     <Border Background="#101720"
                                             BorderBrush="#223040"
                                             BorderThickness="1"
@@ -626,13 +596,30 @@
                                             Padding="12"
                                             Margin="0,0,0,12">
                                         <StackPanel>
-                                            <TextBlock Text="LIVE OUTPUT"
+                                            <TextBlock Text="NATIVE CAMERA OUTPUT"
                                                        Style="{StaticResource SectionLabel}" />
                                             <TextBlock Text="{Binding OutputInfoText}"
                                                        FontSize="13"
                                                        FontWeight="SemiBold"
                                                        Margin="0,4,0,0"
                                                        TextWrapping="Wrap" />
+                                            <TextBlock Text="OBS CUSTOM RESOLUTION"
+                                                       Style="{StaticResource SectionLabel}"
+                                                       Margin="0,10,0,0" />
+                                            <TextBlock Text="{Binding NativeResolutionLabel}"
+                                                       FontSize="13"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,4,0,0" />
+                                            <Button Content="Copy OBS resolution"
+                                                    Style="{StaticResource GhostButton}"
+                                                    Padding="8,4"
+                                                    FontSize="11.5"
+                                                    HorizontalAlignment="Left"
+                                                    Click="CopyObsResolutionButton_Click"
+                                                    IsEnabled="{Binding HasNativeResolution}"
+                                                    AutomationProperties.Name="Copy OBS resolution"
+                                                    ToolTip="Copies the native size (for example 960x640) for OBS's Custom resolution field."
+                                                    Margin="0,6,0,0" />
                                         </StackPanel>
                                     </Border>
 
@@ -640,10 +627,10 @@
                                                Style="{StaticResource Caption}"
                                                Foreground="{StaticResource TextBrush}"
                                                Margin="0,0,0,8" />
-                                    <TextBlock Text="If the 70D's USB live view is smaller than the chosen output, the app upscales it. Upscaling fills the selected output frame but does not add detail the camera never sent. If you change output size while OBS is capturing, change the OBS source resolution to match."
+                                    <TextBlock Text="Meerkat EOS does not scale, crop or letterbox the camera frame. It passes the camera's native size straight to the virtual camera; OBS handles the canvas size and fitting on the GPU."
                                                Style="{StaticResource Caption}"
                                                Margin="0,0,0,8" />
-                                    <TextBlock Text="The EOS 70D's USB live view runs at up to about 30 fps. A 60 fps OBS output would repeat camera frames. 4K output is upscaled and may run below 30 fps."
+                                    <TextBlock Text="The EOS 70D's USB live view runs at up to about 30 fps. A 60 fps OBS output would repeat camera frames."
                                                Style="{StaticResource Caption}"
                                                Margin="0,0,0,8" />
                                     <TextBlock Text="Audio is not carried over this USB connection. Continue using your separate audio source in OBS."

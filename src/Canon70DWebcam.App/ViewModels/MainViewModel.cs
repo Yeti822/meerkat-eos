@@ -45,8 +45,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private bool _hasPreview;
 
     private SourceOption _selectedSource;
-    private OutputResolutionOption _selectedOutputResolution;
-    private ScalingModeOption _selectedScalingMode;
+    private int _nativeWidth;
+    private int _nativeHeight;
+    private long _nextPreviewUpdate;
 
     private EdsdkStatus _sdkStatus;
     private VirtualCameraStatus _virtualCameraStatus;
@@ -67,7 +68,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private string _placeholderSubtitle = string.Empty;
 
     private string _liveSourceChipText = "No frames";
-    private string _liveOutputChipText = "OUT 1920×1080";
+    private string _liveOutputChipText = "OUT native";
     private string _liveFpsChipText = "0.0 fps";
     private string _outputInfoText = string.Empty;
     private Brush _captureDotBrush = MutedBrush;
@@ -111,28 +112,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         ];
         _selectedSource = SourceOptions[0];
 
-        OutputResolutionOptions =
-        [
-            new OutputResolutionOption(1280, 720, "1280×720 (HD)"),
-            new OutputResolutionOption(1920, 1080, "1920×1080 (Full HD)"),
-            new OutputResolutionOption(2560, 1440, "2560×1440 (QHD / 2K)"),
-            new OutputResolutionOption(3840, 2160, "3840×2160 (4K UHD)"),
-        ];
-        _selectedOutputResolution = OutputResolutionOptions.FirstOrDefault(
-            o => o.Width == _settings.OutputWidth && o.Height == _settings.OutputHeight)
-            ?? OutputResolutionOptions.FirstOrDefault(o => o.Width == 1920 && o.Height == 1080)
-            ?? OutputResolutionOptions[0];
-
-        ScalingModeOptions =
-        [
-            new ScalingModeOption(ScalingMode.Fit, "Fit image (letterbox)"),
-            new ScalingModeOption(ScalingMode.Fill, "Fill frame (crop edges)"),
-        ];
-        _selectedScalingMode = ScalingModeOptions.FirstOrDefault(o => o.Mode == _settings.OutputScaling)
-            ?? ScalingModeOptions[0];
-
-        _liveOutputChipText = $"OUT {_selectedOutputResolution.Width}×{_selectedOutputResolution.Height}";
-
         _sdkStatus = EdsdkRuntime.GetStatus();
         _virtualCameraStatus = VirtualCameraInstallation.GetStatus();
 
@@ -155,7 +134,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         UpdateCameraUiForDisconnected();
         UpdateSettingAvailability();
         UpdateVirtualCameraStatusUi();
-        UpdateOutputSummaryFromSettings();
         _uiTimer.Start();
 
         AppLog.Write(
@@ -184,59 +162,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             }
         }
     }
-
-    public IReadOnlyList<OutputResolutionOption> OutputResolutionOptions { get; }
-
-    public OutputResolutionOption SelectedOutputResolution
-    {
-        get => _selectedOutputResolution;
-        set
-        {
-            if (value is null)
-            {
-                return;
-            }
-
-            OutputResolutionOption old = _selectedOutputResolution;
-            if (!SetField(ref _selectedOutputResolution, value))
-            {
-                return;
-            }
-
-            bool sizeChanged = old.Width != value.Width || old.Height != value.Height;
-            OnPropertyChanged(nameof(LiveOutputChipText));
-            OnPropertyChanged(nameof(OutputResolutionLabel));
-            if (sizeChanged)
-            {
-                ResetPreview();
-            }
-
-            ApplyOutputSettings(save: true);
-            UpdatePlaceholder();
-        }
-    }
-
-    public IReadOnlyList<ScalingModeOption> ScalingModeOptions { get; }
-
-    public ScalingModeOption SelectedScalingMode
-    {
-        get => _selectedScalingMode;
-        set
-        {
-            if (value is null)
-            {
-                return;
-            }
-
-            if (SetField(ref _selectedScalingMode, value))
-            {
-                ApplyOutputSettings(save: true);
-            }
-        }
-    }
-
-    public string OutputResolutionLabel =>
-        $"{_selectedOutputResolution.Width}×{_selectedOutputResolution.Height}";
 
     public bool IsConnected => _isConnected;
 
@@ -322,6 +247,14 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     public string OutputInfoText => _outputInfoText;
 
+    public string NativeResolutionLabel =>
+        _nativeWidth > 0 ? $"{_nativeWidth}×{_nativeHeight}" : "the camera's native resolution";
+
+    public string NativeOBSResolution =>
+        _nativeWidth > 0 ? $"{_nativeWidth}x{_nativeHeight}" : string.Empty;
+
+    public bool HasNativeResolution => _nativeWidth > 0;
+
     public Brush CaptureDotBrush => _captureDotBrush;
 
     public string VirtualCameraStatusText => _virtualCameraStatusText;
@@ -334,7 +267,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _virtualCameraStatus.FriendlyName ?? VirtualCameraInstallation.RecommendedFriendlyName;
 
     public string VirtualCameraObsHint =>
-        $"In OBS: add a Video Capture Device and select “{VirtualCameraDeviceName}”. Use 30 FPS and match the output resolution.";
+        _nativeWidth > 0
+            ? $"In OBS: add a Video Capture Device, select “{VirtualCameraDeviceName}”, set Resolution/FPS Type to Custom, Resolution to {NativeResolutionLabel}, and FPS to 30. If the image is not full-frame, set the source transform to Fit to Screen. OBS scales it to your canvas."
+            : $"In OBS: add a Video Capture Device, select “{VirtualCameraDeviceName}”, set Resolution/FPS Type to Custom, enter the native frame size shown in Meerkat EOS, and use 30 FPS. If the image is not full-frame, set the source transform to Fit to Screen. OBS scales it to your canvas.";
 
     public bool IsVirtualCameraInstalled => _virtualCameraStatus.IsInstalled;
 
@@ -834,7 +769,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
             engine = new FrameEngine(session);
             engine.ErrorOccurred += OnFrameEngineError;
-            engine.SetOutputSettings(GetOutputSettings());
             _engine = engine;
             engine.Start();
 
@@ -857,6 +791,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
             _pollTimer.Start();
             SetHasPreview(false);
+            _nextPreviewUpdate = 0;
             _loggedPreviewResolution = false;
             AppLog.Write(
                 "Camera",
@@ -971,6 +906,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         SetHasPreview(false);
         _previewVersion = -1;
         _previewBuffer = Array.Empty<byte>();
+        _nextPreviewUpdate = 0;
         ClearSettingsUi();
         ClearCameraUi();
         UpdateCameraUiForDisconnected();
@@ -1391,6 +1327,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         _previewVersion = -1;
         _previewBuffer = Array.Empty<byte>();
+        _nextPreviewUpdate = 0;
         SetHasPreview(false);
     }
 
@@ -1496,33 +1433,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         SetField(ref _virtualCameraButtonText, buttonText, nameof(VirtualCameraButtonText));
     }
 
-    private void UpdateOutputSummaryFromSettings()
-    {
-        _liveOutputChipText = $"OUT {_selectedOutputResolution.Width}×{_selectedOutputResolution.Height}";
-        OnPropertyChanged(nameof(LiveOutputChipText));
-        OnPropertyChanged(nameof(OutputResolutionLabel));
-    }
-
-    private OutputSettings GetOutputSettings() =>
-        new(
-            _selectedOutputResolution.Width,
-            _selectedOutputResolution.Height,
-            _selectedScalingMode.Mode);
-
-    private void ApplyOutputSettings(bool save)
-    {
-        _engine?.SetOutputSettings(GetOutputSettings());
-        if (!save)
-        {
-            return;
-        }
-
-        _settings.OutputWidth = _selectedOutputResolution.Width;
-        _settings.OutputHeight = _selectedOutputResolution.Height;
-        _settings.OutputScaling = _selectedScalingMode.Mode;
-        _settings.Save();
-    }
-
     private void OnUiTimerTick(object? sender, EventArgs e)
     {
         if (_disposed)
@@ -1543,7 +1453,15 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
         if (engine is not null && session is { IsConnected: true })
         {
-            TryUpdatePreview(engine, session, now);
+            // The virtual camera and encoder need every frame, but the in-app monitoring
+            // preview does not. Updating it at 20 fps avoids two full-frame WPF copies at
+            // 30 fps while leaving the OBS stream untouched at the camera's native rate.
+            if (now >= _nextPreviewUpdate)
+            {
+                _nextPreviewUpdate = now + Stopwatch.Frequency / 20;
+                TryUpdatePreview(engine, session);
+            }
+
             if (now - _lastStatsTicks >= Stopwatch.Frequency / 4)
             {
                 _lastStatsTicks = now;
@@ -1558,12 +1476,17 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         UpdateVirtualCameraStatusUi();
     }
 
-    private void TryUpdatePreview(FrameEngine engine, ICameraSession session, long now)
+    private void TryUpdatePreview(FrameEngine engine, ICameraSession session)
     {
-        int width = _selectedOutputResolution.Width;
-        int height = _selectedOutputResolution.Height;
-        int required = checked(width * height * 4);
+        EngineStats stats = engine.GetStats();
+        int width = stats.SourceWidth;
+        int height = stats.SourceHeight;
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
 
+        int required = checked(width * height * 4);
         if (_previewBuffer.Length != required)
         {
             _previewBuffer = new byte[required];
@@ -1587,15 +1510,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
         if (!_loggedPreviewResolution)
         {
-            EngineStats stats = engine.GetStats();
-            if (stats.SourceWidth > 0)
-            {
-                AppLog.Write(
-                    "Video",
-                    $"Live frames: {stats.SourceWidth}x{stats.SourceHeight} -> {stats.OutputWidth}x{stats.OutputHeight}; " +
-                    $"upscaled={stats.IsUpscaled}; letterboxed={stats.IsLetterboxed}; mock={session.IsMock}.");
-                _loggedPreviewResolution = true;
-            }
+            AppLog.Write(
+                "Video",
+                $"Live frames: {stats.SourceWidth}x{stats.SourceHeight}; native, no scaling; mock={session.IsMock}.");
+            _loggedPreviewResolution = true;
         }
 
         PreviewUpdated?.Invoke(
@@ -1612,11 +1530,21 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             ? $"{prefix} {stats.SourceWidth}×{stats.SourceHeight}"
             : "No frames";
         string outputChip = stats.OutputWidth > 0
-            ? $"OUT {stats.OutputWidth}×{stats.OutputHeight}" +
-              (stats.IsUpscaled ? " · upscaled" : string.Empty) +
-              (stats.IsLetterboxed ? " · letterboxed" : string.Empty)
-            : $"OUT {_selectedOutputResolution.Width}×{_selectedOutputResolution.Height}";
+            ? $"OUT {stats.OutputWidth}×{stats.OutputHeight} · native"
+            : "OUT native";
         string fpsChip = $"{stats.OutputFps:0.0} fps";
+
+        int nativeWidth = stats.SourceWidth;
+        int nativeHeight = stats.SourceHeight;
+        if (_nativeWidth != nativeWidth || _nativeHeight != nativeHeight)
+        {
+            _nativeWidth = nativeWidth;
+            _nativeHeight = nativeHeight;
+            OnPropertyChanged(nameof(NativeResolutionLabel));
+            OnPropertyChanged(nameof(NativeOBSResolution));
+            OnPropertyChanged(nameof(HasNativeResolution));
+            OnPropertyChanged(nameof(VirtualCameraObsHint));
+        }
 
         SetField(ref _liveSourceChipText, sourceChip, nameof(LiveSourceChipText));
         SetField(ref _liveOutputChipText, outputChip, nameof(LiveOutputChipText));
@@ -1629,18 +1557,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         else
         {
-            outputInfo = $"{prefix} {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight}";
-            if (stats.IsUpscaled)
-            {
-                outputInfo += " (upscaled)";
-            }
-
-            if (stats.IsLetterboxed)
-            {
-                outputInfo += " with letterbox bars";
-            }
-
-            outputInfo += ".";
+            outputInfo = $"{prefix} {stats.SourceWidth}×{stats.SourceHeight} — native frame, no application scaling.";
         }
 
         SetField(ref _outputInfoText, outputInfo, nameof(OutputInfoText));
@@ -1656,7 +1573,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                     "FPS",
                     $"in={stats.InputFps:0.0}; out={stats.OutputFps:0.0}; vcOpen={stats.VirtualCameraOpen}; " +
                     $"send={stats.LastSendResult}; source={stats.SourceWidth}x{stats.SourceHeight}; " +
-                    $"output={stats.OutputWidth}x{stats.OutputHeight}");
+                    $"output={stats.OutputWidth}x{stats.OutputHeight}; native=true");
             }
         }
     }

@@ -464,7 +464,4 @@ public static class CameraValueCatalog
 
     public static IReadOnlyList<uint> AllValues(CameraValueKind kind) =>
         GetDefinitions(kind).Select(d => d.Value).ToArray();
-
-    public static string ScalingModeLabel(ScalingMode mode) =>
-        mode == ScalingMode.Fill ? "Fill frame (crop edges)" : "Fit image (letterbox)";
 }

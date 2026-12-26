@@ -1,6 +1,3 @@
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 using Canon70DWebcam.Core.Models;
@@ -8,8 +5,9 @@ using Canon70DWebcam.Core.Models;
 namespace Canon70DWebcam.Core.Imaging;
 
 /// <summary>
-/// A composed output frame. The buffers are owned by <see cref="FrameComposer"/> and are
-/// reused on the next call; do not hold references past the current frame's processing.
+/// A native output frame. The preview BGRA buffer is borrowed from the source frame;
+/// the RGBA buffer is reused by the composer. Do not hold references past the current
+/// frame's processing.
 /// </summary>
 public sealed class ComposedFrame
 {
@@ -17,192 +15,44 @@ public sealed class ComposedFrame
 
     public required int Height { get; init; }
 
-    public required int SourceWidth { get; init; }
-
-    public required int SourceHeight { get; init; }
-
-    /// <summary>BGRA32 bytes for the preview.</summary>
+    /// <summary>Top-down BGRA32 bytes for the preview; borrowed from the camera frame.</summary>
     public required byte[] Bgra { get; init; }
 
-    /// <summary>RGBA32 bytes for the UnityCapture shared-memory protocol, when requested.</summary>
+    /// <summary>Bottom-up RGBA32 bytes for the UnityCapture shared-memory protocol.</summary>
     public byte[]? Rgba { get; init; }
-
-    public required ScalingMode ScalingMode { get; init; }
-
-    public required double ScaleFactor { get; init; }
-
-    public bool IsUpscaled => ScaleFactor > 1.001;
-
-    public bool IsLetterboxed =>
-        ScalingMode == ScalingMode.Fit &&
-        (Math.Abs(SourceWidth * ScaleFactor - Width) > 1 || Math.Abs(SourceHeight * ScaleFactor - Height) > 1);
 }
 
-/// <summary>Scales and pads/letterboxes a native camera frame for the virtual camera.</summary>
+/// <summary>
+/// Prepares a native camera frame for the wire formats used by Meerkat EOS. No scaling,
+/// cropping, letterboxing or resampling happens here; OBS or the capture application
+/// handles the display size.
+/// </summary>
 public sealed class FrameComposer
 {
-    private byte[] _bgra = Array.Empty<byte>();
     private byte[]? _rgba;
-    private int _width;
-    private int _height;
 
-    public ComposedFrame Compose(
-        VideoFrame source,
-        int targetWidth,
-        int targetHeight,
-        ScalingMode scalingMode,
-        bool includeRgba)
+    public ComposedFrame Compose(VideoFrame source, bool includeRgba)
     {
         ArgumentNullException.ThrowIfNull(source);
-        if (targetWidth is <= 0 or > 3840 || targetHeight is <= 0 or > 2160)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(targetWidth),
-                $"Output size must be between 1x1 and 3840x2160; got {targetWidth}x{targetHeight}.");
-        }
 
-        EnsureBuffers(targetWidth, targetHeight, includeRgba);
-
-        double scaleX = targetWidth / (double)source.Width;
-        double scaleY = targetHeight / (double)source.Height;
-        double scale = scalingMode == ScalingMode.Fit
-            ? Math.Min(scaleX, scaleY)
-            : Math.Max(scaleX, scaleY);
-
-        if (source.Width == targetWidth && source.Height == targetHeight)
+        if (includeRgba)
         {
-            Buffer.BlockCopy(source.Pixels, 0, _bgra, 0, _bgra.Length);
-        }
-        else
-        {
-            DrawScaled(source, targetWidth, targetHeight, scalingMode);
-            ForceOpaqueAlpha(_bgra);
-        }
+            long required = (long)source.Width * source.Height * 4;
+            if (_rgba is null || _rgba.Length != required)
+            {
+                _rgba = new byte[required];
+            }
 
-        if (includeRgba && _rgba is not null)
-        {
-            BgraToRgba(_bgra, _rgba, targetWidth, targetHeight);
+            BgraToRgba(source.Pixels, _rgba, source.Width, source.Height);
         }
 
         return new ComposedFrame
         {
-            Width = targetWidth,
-            Height = targetHeight,
-            SourceWidth = source.Width,
-            SourceHeight = source.Height,
-            Bgra = _bgra,
+            Width = source.Width,
+            Height = source.Height,
+            Bgra = source.Pixels,
             Rgba = includeRgba ? _rgba : null,
-            ScalingMode = scalingMode,
-            ScaleFactor = scale,
         };
-    }
-
-    private void EnsureBuffers(int width, int height, bool includeRgba)
-    {
-        if (_width == width && _height == height && _bgra.Length > 0)
-        {
-            if (includeRgba && _rgba is null)
-            {
-                _rgba = new byte[checked(width * height * 4)];
-            }
-
-            return;
-        }
-
-        _width = width;
-        _height = height;
-        _bgra = new byte[checked(width * height * 4)];
-        _rgba = includeRgba ? new byte[_bgra.Length] : null;
-    }
-
-    private unsafe void DrawScaled(VideoFrame source, int targetWidth, int targetHeight, ScalingMode scalingMode)
-    {
-        fixed (byte* sourcePointer = source.Pixels)
-        fixed (byte* destinationPointer = _bgra)
-        {
-            using var sourceBitmap = new Bitmap(
-                source.Width,
-                source.Height,
-                source.Width * 4,
-                PixelFormat.Format32bppArgb,
-                (IntPtr)sourcePointer);
-            using var destinationBitmap = new Bitmap(
-                targetWidth,
-                targetHeight,
-                targetWidth * 4,
-                PixelFormat.Format32bppArgb,
-                (IntPtr)destinationPointer);
-            using Graphics graphics = Graphics.FromImage(destinationBitmap);
-
-            graphics.Clear(Color.Black);
-            graphics.CompositingMode = CompositingMode.SourceCopy;
-            // 4K is a 4x upscale of a 960x640 feed. The bilinear high-quality path is
-            // substantially cheaper and visually appropriate at that scale; smaller outputs
-            // keep the sharper bicubic filter.
-            graphics.InterpolationMode = (targetWidth > 2560 || targetHeight > 1440)
-                ? InterpolationMode.HighQualityBilinear
-                : InterpolationMode.HighQualityBicubic;
-            graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            graphics.SmoothingMode = SmoothingMode.HighQuality;
-            graphics.CompositingQuality = CompositingQuality.HighQuality;
-
-            double scale = scalingMode == ScalingMode.Fit
-                ? Math.Min(targetWidth / (double)source.Width, targetHeight / (double)source.Height)
-                : Math.Max(targetWidth / (double)source.Width, targetHeight / (double)source.Height);
-
-            float drawWidth = (float)(source.Width * scale);
-            float drawHeight = (float)(source.Height * scale);
-            float x = (targetWidth - drawWidth) / 2f;
-            float y = (targetHeight - drawHeight) / 2f;
-
-            // TileFlipXY makes the bicubic filter mirror edge pixels instead of sampling
-            // transparent black outside the source, which avoids dark/transparent fringes.
-            using var imageAttributes = new ImageAttributes();
-            imageAttributes.SetWrapMode(WrapMode.TileFlipXY);
-
-            var destination = new Rectangle(
-                (int)Math.Round(x),
-                (int)Math.Round(y),
-                (int)Math.Round(drawWidth),
-                (int)Math.Round(drawHeight));
-
-            graphics.DrawImage(
-                sourceBitmap,
-                destination,
-                0,
-                0,
-                source.Width,
-                source.Height,
-                GraphicsUnit.Pixel,
-                imageAttributes);
-        }
-    }
-
-    private static unsafe void ForceOpaqueAlpha(byte[] bgra)
-    {
-        fixed (byte* pixels = bgra)
-        {
-            int offset = 0;
-            if (Sse2.IsSupported)
-            {
-                Vector128<byte> alphaMask = Vector128.Create(
-                    (byte)0, (byte)0, (byte)0, (byte)255,
-                    (byte)0, (byte)0, (byte)0, (byte)255,
-                    (byte)0, (byte)0, (byte)0, (byte)255,
-                    (byte)0, (byte)0, (byte)0, (byte)255);
-
-                for (; offset <= bgra.Length - 16; offset += 16)
-                {
-                    Vector128<byte> block = Vector128.Load(pixels + offset) | alphaMask;
-                    Vector128.Store(block, pixels + offset);
-                }
-            }
-
-            for (; offset < bgra.Length; offset += 4)
-            {
-                pixels[offset + 3] = 255;
-            }
-        }
     }
 
     private static unsafe void BgraToRgba(byte[] bgra, byte[] rgba, int width, int height)

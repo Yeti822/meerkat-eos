@@ -13,9 +13,6 @@ public sealed record EngineStats(
     int SourceHeight,
     int OutputWidth,
     int OutputHeight,
-    double ScaleFactor,
-    bool IsUpscaled,
-    bool IsLetterboxed,
     bool VirtualCameraOpen,
     VirtualCameraSendResult LastSendResult);
 
@@ -42,7 +39,6 @@ public sealed class FrameEngine : IAsyncDisposable
     private readonly object _statsGate = new();
     private readonly object _previewGate = new();
 
-    private OutputSettings _output = OutputSettings.Default;
     private Task? _processingTask;
     private bool _started;
     private bool _disposed;
@@ -60,9 +56,6 @@ public sealed class FrameEngine : IAsyncDisposable
     private int _sourceHeight;
     private int _outputWidth;
     private int _outputHeight;
-    private double _scaleFactor;
-    private bool _isUpscaled;
-    private bool _isLetterboxed;
     private VirtualCameraSendResult _lastSendResult = VirtualCameraSendResult.NotOpen;
 
     private byte[] _preview = Array.Empty<byte>();
@@ -109,23 +102,6 @@ public sealed class FrameEngine : IAsyncDisposable
         _processingTask = Task.Run(() => ProcessLoopAsync(_cancellation.Token));
     }
 
-    public void SetOutputSettings(OutputSettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-        lock (_statsGate)
-        {
-            _output = settings;
-        }
-    }
-
-    public OutputSettings GetOutputSettings()
-    {
-        lock (_statsGate)
-        {
-            return _output;
-        }
-    }
-
     public EngineStats GetStats()
     {
         lock (_statsGate)
@@ -159,11 +135,8 @@ public sealed class FrameEngine : IAsyncDisposable
                 OutputFps: _outputFps,
                 SourceWidth: _sourceWidth,
                 SourceHeight: _sourceHeight,
-                OutputWidth: _outputWidth > 0 ? _outputWidth : _output.Width,
-                OutputHeight: _outputHeight > 0 ? _outputHeight : _output.Height,
-                ScaleFactor: _scaleFactor,
-                IsUpscaled: _isUpscaled,
-                IsLetterboxed: _isLetterboxed,
+                OutputWidth: _outputWidth,
+                OutputHeight: _outputHeight,
                 VirtualCameraOpen: _sender.IsOpen,
                 LastSendResult: _lastSendResult);
         }
@@ -241,12 +214,6 @@ public sealed class FrameEngine : IAsyncDisposable
 
     private void ProcessFrame(VideoFrame frame)
     {
-        OutputSettings settings;
-        lock (_statsGate)
-        {
-            settings = _output;
-        }
-
         if (!_sender.IsOpen)
         {
             // Opening is cheap; retrying each frame lets the handshake complete as soon as
@@ -255,12 +222,7 @@ public sealed class FrameEngine : IAsyncDisposable
         }
 
         bool virtualCameraOpen = _sender.IsOpen;
-        ComposedFrame composed = _composer.Compose(
-            frame,
-            settings.Width,
-            settings.Height,
-            settings.ScalingMode,
-            virtualCameraOpen);
+        ComposedFrame composed = _composer.Compose(frame, virtualCameraOpen);
 
         VirtualCameraSendResult sendResult = VirtualCameraSendResult.NotOpen;
         if (virtualCameraOpen && composed.Rgba is not null)
@@ -278,9 +240,6 @@ public sealed class FrameEngine : IAsyncDisposable
             _sourceHeight = frame.Height;
             _outputWidth = composed.Width;
             _outputHeight = composed.Height;
-            _scaleFactor = composed.ScaleFactor;
-            _isUpscaled = composed.IsUpscaled;
-            _isLetterboxed = composed.IsLetterboxed;
             _lastError = null;
         }
     }
@@ -289,15 +248,12 @@ public sealed class FrameEngine : IAsyncDisposable
     {
         lock (_previewGate)
         {
-            int length = checked(composed.Width * composed.Height * 4);
-            if (_previewWidth != composed.Width || _previewHeight != composed.Height || _preview.Length != length)
-            {
-                _preview = new byte[length];
-                _previewWidth = composed.Width;
-                _previewHeight = composed.Height;
-            }
-
-            Buffer.BlockCopy(composed.Bgra, 0, _preview, 0, length);
+            // The camera frame's BGRA array is immutable after decode. Publish it by
+            // reference instead of copying the whole frame every time; the UI copies only
+            // when it actually renders a preview update.
+            _preview = composed.Bgra;
+            _previewWidth = composed.Width;
+            _previewHeight = composed.Height;
             _previewVersion++;
         }
     }
